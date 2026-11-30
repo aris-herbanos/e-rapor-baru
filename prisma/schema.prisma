@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client-js"
   output   = "../generated/prisma"
@@ -25,7 +24,7 @@ model Teacher {
 model Subject {
   id    Int    @id @default(autoincrement())
   name  String
-  level String @default("SMP")
+  level String // Dihapus @default("SMP") agar wajib diisi (SMA/SMP) secara eksplisit
 
   assignments Assignment[]
   cps         CP[]
@@ -40,7 +39,7 @@ model CP {
   code        String
   description String
   subjectId   Int
-  grade       Int    @default(7)
+  grade       Int    @default(10) // Disesuaikan default untuk jenjang menengah/umum
   semester    Int    @default(1)
 
   subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)

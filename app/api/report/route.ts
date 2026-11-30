@@ -68,8 +68,8 @@ function calculateFinalScore(data: CategoryScore) {
       : 0;
 
   /*
-   * Bila STS / SAS belum ada,
-   * gunakan rata-rata TP agar nilai tidak langsung menjadi 0.
+- Bila STS / SAS belum ada,
+- gunakan rata-rata TP agar nilai tidak langsung menjadi 0.
    */
   const sts = data.hasSts
     ? data.sts
@@ -80,10 +80,10 @@ function calculateFinalScore(data: CategoryScore) {
     : averageTP;
 
   /*
-   * Bobot (Kurikulum Merdeka / Kemenag):
-   * TP  = 2
-   * STS = 1
-   * SAS = 1
+- Bobot (Kurikulum Merdeka / Kemenag):
+- TP  = 2
+- STS = 1
+- SAS = 1
    */
   const finalScore =
     (2 * averageTP + sts + sas) / 4;
@@ -143,6 +143,7 @@ export async function GET(
 
     /* =====================================================
        AMBIL DATA SANTRI + PENGATURAN SISTEM
+       (Hanya ambil asesmen yang mata pelajarannya berlevel SMA)
     ===================================================== */
 
     const [student, systemSetting] =
@@ -154,6 +155,24 @@ export async function GET(
 
           include: {
             assessments: {
+              where: {
+                OR: [
+                  {
+                    subject: {
+                      level: 'SMA',
+                    },
+                  },
+                  {
+                    tp: {
+                      cp: {
+                        subject: {
+                          level: 'SMA',
+                        },
+                      },
+                    },
+                  },
+                ],
+              },
               include: {
                 subject: true,
                 tp: {
@@ -219,7 +238,7 @@ export async function GET(
     };
 
     /* =====================================================
-       1. REKAP KEHADIRAN
+1. REKAP KEHADIRAN
     ===================================================== */
 
     let sakit = 0;
@@ -258,7 +277,7 @@ export async function GET(
     }
 
     /* =====================================================
-       2. KELOMPOKKAN NILAI
+2. KELOMPOKKAN NILAI (Pastikan hanya level SMA yang diproses)
     ===================================================== */
 
     const subjectMap:
@@ -269,6 +288,15 @@ export async function GET(
     ) {
       student.assessments.forEach(
         (assessment: any) => {
+          const subjectLevel =
+            assessment.subject?.level ||
+            assessment.tp?.cp?.subject?.level;
+
+          // Proteksi tambahan: Lewati jika level bukan SMA
+          if (subjectLevel && subjectLevel !== 'SMA') {
+            return;
+          }
+
           const subjectName =
             assessment.subject?.name ||
             assessment.tp?.cp?.subject?.name ||
@@ -387,7 +415,7 @@ export async function GET(
     }
 
     /* =====================================================
-       3. HITUNG NILAI RAPOR
+3. HITUNG NILAI RAPOR
     ===================================================== */
 
     const scoreRecords: Array<{
@@ -431,7 +459,7 @@ export async function GET(
     );
 
     /* =====================================================
-       4. RATA-RATA KESELURUHAN
+4. RATA-RATA KESELURUHAN
     ===================================================== */
 
     const totalScore =
@@ -452,7 +480,7 @@ export async function GET(
         : 0;
 
     /* =====================================================
-       5. JUMLAH SANTRI DALAM KELAS
+5. JUMLAH SANTRI DALAM KELAS
     ===================================================== */
 
     let totalStudents = 1;
@@ -475,7 +503,7 @@ export async function GET(
     }
 
     /* =====================================================
-       6. KEPRIBADIAN
+6. KEPRIBADIAN
     ===================================================== */
 
     const personality =
@@ -519,7 +547,7 @@ export async function GET(
         : [];
 
     /* =====================================================
-       7. DATA RAPOR FINAL
+7. DATA RAPOR FINAL
     ===================================================== */
 
     const reportData = {

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -368,42 +367,6 @@ function getMerdekaCompetencyDescriptions(
   return {
     achieved: `Peserta didik mulai menunjukkan perkembangan dalam memahami materi dasar pada mata pelajaran ${subjectName}.`,
     needsImprovement: `Perlu bimbingan dan latihan yang lebih teratur untuk meningkatkan pemahaman konsep ${subjectName}.`,
-  };
-}
-
-function getPersonalityMerdekaDescription(
-  aspectName: string,
-  value: string
-) {
-  const val = normalizeText(value);
-
-  if (!val || val === '-') {
-    return {
-      achieved: `Aspek ${aspectName} belum diisi predikat penilaiannya.`,
-      needsImprovement: `Mohon wali kelas untuk melengkapi penilaian pada aspek ${aspectName} sesuai perkembangan santri.`,
-    };
-  }
-
-  if (
-    val.includes('sangat baik') ||
-    val.includes('mumtaz')
-  ) {
-    return {
-      achieved: `Peserta didik menunjukkan sikap ${aspectName.toLowerCase()} yang sangat terpuji, konsisten menjadi teladan yang baik di lingkungan ma'had.`,
-      needsImprovement: `Pertahankan keteladanan yang sangat baik ini dan teruskan pembiasaan positif dalam keseharian.`,
-    };
-  }
-
-  if (val.includes('baik') || val.includes('jayyid')) {
-    return {
-      achieved: `Peserta didik menunjukkan sikap ${aspectName.toLowerCase()} yang baik serta dapat mematuhi tata tertib dan norma yang berlaku di pondok pesantren.`,
-      needsImprovement: `Pertahankan kedisiplinan dan terus tingkatkan konsistensi sikap terpuji dalam kehidupan sehari-hari.`,
-    };
-  }
-
-  return {
-    achieved: `Peserta didik menunjukkan predikat ${value} pada aspek ${aspectName} dalam keseharian di lingkungan pondok pesantren.`,
-    needsImprovement: `Perlu bimbingan lanjutan dan pengawasan intensif dalam pembentukan karakter ${aspectName.toLowerCase()}.`,
   };
 }
 
@@ -1041,87 +1004,82 @@ export default function ReportPage() {
               </div>
 
               <div className="mt-1.5 border-t border-slate-100 pt-1 text-center">
-                <div className="arabic text-[11px] font-semibold text-slate-600">
-                  السنة الدراسية / Tahun Ajaran: {academicYear}
+                <h1 className="text-[11px] font-extrabold uppercase tracking-widest text-slate-800">
+                  LAPORAN HASIL BELAJAR SANTRI (RAPOR)
+                </h1>
+                <div
+                  dir="rtl"
+                  className="arabic mt-0.5 text-[10px] font-semibold text-slate-500"
+                >
+                  تقرير نتائج تعلم الطلاب
                 </div>
               </div>
             </header>
 
-            {/* TITLE */}
-            <div className="report-block mx-[10mm] my-2.5 border-y border-[#9db9ad]/60 bg-[#f4f8f6] px-3 py-1.5 text-center">
-              <div
-                dir="rtl"
-                className="arabic text-[12px] font-bold leading-5 text-[#315f50]"
-              >
-                كَشْفُ دَرَجَاتِ الطَّالِبِ{' '}
-                <span className="mx-2 text-[#b29b65]">•</span>
-                {semesterArabic}
-              </div>
-
-              <div className="text-[11px] font-bold uppercase tracking-wide text-slate-800">
-                LAPORAN HASIL BELAJAR SANTRI TINGKAT {isSMA ? 'SMA' : 'SMP'}
-              </div>
-
-              <div className="text-[7.5px] font-medium tracking-[0.12em] text-slate-500">
-                SEMESTER {semesterLabel.toUpperCase()} • TAHUN AJARAN {academicYear}
-              </div>
-            </div>
-
             {/* STUDENT INFO */}
-            <section className="report-block mx-[10mm] mb-2.5 rounded-lg border border-slate-200 bg-[#fafbfa] p-2.5">
-              <div className="grid grid-cols-2 gap-x-8 gap-y-1.5 text-[10px]">
-                <div className="flex items-center justify-between border-b border-slate-200/70 pb-1">
-                  <span className="font-semibold text-slate-600">
-                    Nama Santri{' '}
-                    <span dir="rtl" className="arabic ml-1 text-[12px] font-semibold">
-                      / اسم الطالب
-                    </span>
+            <section className="mx-[10mm] my-2.5 border border-slate-300 bg-[#f9fafb] p-2 text-[9.5px]">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-1">
+                <div className="flex">
+                  <span className="w-32 font-semibold text-slate-600">
+                    Nama Santri / الاسم
                   </span>
-                  <span className="max-w-[55%] truncate font-bold text-slate-900">
-                    {reportData.fullname}
+                  <span className="font-bold text-slate-900">
+                    : {reportData.fullname}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between border-b border-slate-200/70 pb-1">
-                  <span className="font-semibold text-slate-600">
-                    NISN{' '}
-                    <span dir="rtl" className="arabic ml-1 text-[12px] font-semibold">
-                      / رقم القيد
-                    </span>
+                <div className="flex">
+                  <span className="w-32 font-semibold text-slate-600">
+                    Kelas / الفصل
                   </span>
-                  <span className="font-semibold text-slate-800">
-                    {reportData.nisn || '-'}
+                  <span className="font-bold text-slate-900">
+                    : {reportData.class_name}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-600">
-                    Kelas{' '}
-                    <span dir="rtl" className="arabic ml-1 text-[12px] font-semibold">
-                      / الفصل
-                    </span>
+                <div className="flex">
+                  <span className="w-32 font-semibold text-slate-600">
+                    NISN / رقم التسجيل
                   </span>
-                  <span className="font-bold text-[#477b69]">
-                    {reportData.class_name || '-'} (Tingkat {isSMA ? 'SMA' : 'SMP'})
+                  <span className="text-slate-800">
+                    : {reportData.nisn || '-'}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-600">
-                    Tahun Ajaran
+                <div className="flex">
+                  <span className="w-32 font-semibold text-slate-600">
+                    Tahun Ajaran / السنة الدراسية
                   </span>
-                  <span className="font-semibold text-slate-800">
-                    {academicYear} • {semesterLabel}
+                  <span className="text-slate-800">
+                    : {academicYear}
+                  </span>
+                </div>
+
+                <div className="flex">
+                  <span className="w-32 font-semibold text-slate-600">
+                    Jenjang / المستوى
+                  </span>
+                  <span className="font-bold text-slate-900">
+                    : {isSMA ? 'SMA / العالية' : 'SMP / الثانوية'}
+                  </span>
+                </div>
+
+                <div className="flex">
+                  <span className="w-32 font-semibold text-slate-600">
+                    Semester / الفصل الدراسي
+                  </span>
+                  <span className="text-slate-800">
+                    : {semesterLabel} ({semesterArabic})
                   </span>
                 </div>
               </div>
             </section>
 
-            {/* UJIAN LISAN */}
+            {/* SECTION I: UJIAN LISAN */}
             <ReportSection
-              number="03"
-              title="Ujian Lisan dan Praktik"
-              arabic="الامتحان الشفوي والتطبيقي"
+              number="I"
+              title="Penilaian Ujian Lisan"
+              arabic="اختبار الشفوي"
             >
               <ScoreTable
                 subjects={activeOralSubjects}
@@ -1130,292 +1088,164 @@ export default function ReportPage() {
               />
             </ReportSection>
 
-            {/* UJIAN TERTULIS */}
+            {/* SECTION II: UJIAN TERTULIS */}
             <ReportSection
-              number="04"
-              title="Ujian Tertulis"
-              arabic="الامتحان التحريري"
+              number="II"
+              title="Penilaian Ujian Tertulis"
+              arabic="اختبار التحريري"
             >
               <ScoreTable
                 subjects={activeWrittenSubjects}
                 getScore={getScoreNumber}
                 category="WRITTEN"
-                compact
+                compact={true}
               />
             </ReportSection>
 
-            {/* KEPRIBADIAN SANTRI */}
+            {/* SECTION III: KEPRIBADIAN & KEHADIRAN */}
             <ReportSection
-              number="05"
-              title="Kepribadian Santri"
-              arabic="شخصية الطالب / الطالبة"
+              number="III"
+              title="Kepribadian & Kehadiran"
+              arabic="السلوك والغياب"
             >
-              <table className="report-table w-full border-collapse border border-slate-300 bg-white text-[9px]">
-                <thead>
-                  <tr className="bg-[#f1f6f3] text-center font-bold text-slate-700">
-                    <th className="w-[6%] border border-slate-300 py-1.5">No</th>
-                    <th className="w-[27%] border border-slate-300 py-1.5 text-center">
-                      Aspek / الصفة
-                    </th>
-                    <th className="w-[12%] border border-slate-300 py-1.5">
-                      Predikat
-                    </th>
-                    <th className="w-[55%] border border-slate-300 px-2.5 py-1.5 text-left">
-                      Capaian Kompetensi
-                    </th>
-                  </tr>
-                </thead>
+              <div className="grid grid-cols-2 gap-3">
+                {/* KEPRIBADIAN */}
+                <table className="report-table w-full border-collapse border border-slate-300 bg-white text-[9px]">
+                  <thead>
+                    <tr className="bg-[#f1f6f3] text-center font-bold text-slate-700">
+                      <th className="border border-slate-300 py-1.5">
+                        Aspek Kepribadian / الجانب الأخلاقي
+                      </th>
+                      <th className="w-[22%] border border-slate-300 py-1.5">
+                        Predikat
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {PERSONALITY_ASPECTS.map((aspect) => {
+                      const value = getPersonalityValue(
+                        personality,
+                        aspect.name,
+                        aspect.arabic
+                      );
 
-                <tbody>
-                  {PERSONALITY_ASPECTS.map((item, index) => {
-                    const value = getPersonalityValue(
-                      personality,
-                      item.name,
-                      item.arabic
-                    );
+                      return (
+                        <tr key={aspect.name}>
+                          <td className="border border-slate-300 px-2.5 py-1.5">
+                            <div className="font-medium text-slate-800">
+                              {aspect.name}
+                            </div>
+                            <div
+                              dir="rtl"
+                              className="arabic text-[10px] text-slate-500"
+                            >
+                              {aspect.arabic}
+                            </div>
+                          </td>
+                          <td className="border border-slate-300 py-1.5 text-center font-bold text-[#477b69]">
+                            {value}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
 
-                    const desc = getPersonalityMerdekaDescription(
-                      item.name,
-                      value
-                    );
-
-                    return (
-                      <tr key={`personality-${item.name}`} className="report-row">
-                        <td className="border border-slate-300 py-1 text-center align-top text-slate-500">
-                          {index + 1}
-                        </td>
-
-                        <td className="border border-slate-300 px-1.5 py-1 text-center align-top">
-                          <div className="font-medium leading-tight text-slate-800">
-                            {item.name}
-                          </div>
-                          <div
-                            dir="rtl"
-                            className="arabic mt-0.5 text-[9.5px] font-semibold leading-tight text-slate-500"
-                          >
-                            {item.arabic}
-                          </div>
-                        </td>
-
-                        <td
-                          className={`border border-slate-300 py-1 text-center align-top font-bold ${
-                            value === '-'
-                              ? 'text-slate-400'
-                              : 'text-[#477b69]'
-                          }`}
-                        >
-                          {value}
-                        </td>
-
-                        <td className="border border-slate-300 px-2.5 py-1 align-top leading-[1.25] text-slate-700">
-                          <div>{desc.achieved}</div>
-                          <div className="mt-0.5 text-[8px] leading-[1.25] text-slate-500">
-                            {desc.needsImprovement}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </ReportSection>
-
-            {/* KEHADIRAN & CATATAN WALI KELAS */}
-            <div className="mx-[10mm] mb-4 grid grid-cols-2 gap-3">
-              <section className="report-block">
-                <div className="mb-1 flex items-center justify-between border-b-2 border-[#315f50] pb-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wide text-slate-800">
-                    Ketidakhadiran
-                  </span>
-                  <span dir="rtl" className="arabic text-[10px] font-semibold text-slate-600">
-                    الغياب
-                  </span>
-                </div>
-
-                <table className="w-full border-collapse border border-slate-300 bg-white text-[9.5px]">
+                {/* KEHADIRAN */}
+                <table className="report-table w-full border-collapse border border-slate-300 bg-white text-[9px]">
+                  <thead>
+                    <tr className="bg-[#f1f6f3] text-center font-bold text-slate-700">
+                      <th className="border border-slate-300 py-1.5">
+                        Ketidakhadiran / الغياب
+                      </th>
+                      <th className="w-[22%] border border-slate-300 py-1.5">
+                        Jumlah
+                      </th>
+                    </tr>
+                  </thead>
                   <tbody>
                     <tr>
-                      <td className="border border-slate-300 px-2 py-1 text-slate-600">
-                        Sakit (مرض)
+                      <td className="border border-slate-300 px-2.5 py-1.5">
+                        Sakit / مريض
                       </td>
-                      <td className="border border-slate-300 px-2 py-1 text-center font-bold text-slate-800">
+                      <td className="border border-slate-300 py-1.5 text-center font-bold">
                         {attendance.sakit} hari
                       </td>
                     </tr>
-
                     <tr>
-                      <td className="border border-slate-300 px-2 py-1 text-slate-600">
-                        Izin (إذن)
+                      <td className="border border-slate-300 px-2.5 py-1.5">
+                        Izin / غائب بإذن
                       </td>
-                      <td className="border border-slate-300 px-2 py-1 text-center font-bold text-slate-800">
+                      <td className="border border-slate-300 py-1.5 text-center font-bold">
                         {attendance.izin} hari
                       </td>
                     </tr>
-
                     <tr>
-                      <td className="border border-slate-300 px-2 py-1 text-slate-600">
-                        Alpa / Tanpa Keterangan (غائب)
+                      <td className="border border-slate-300 px-2.5 py-1.5">
+                        Alpa / غياب بدون عذر
                       </td>
-                      <td className="border border-slate-300 px-2 py-1 text-center font-bold text-slate-800">
+                      <td className="border border-slate-300 py-1.5 text-center font-bold">
                         {attendance.alpa} hari
                       </td>
                     </tr>
                   </tbody>
                 </table>
-              </section>
+              </div>
+            </ReportSection>
 
-              <section className="report-block">
-                <div className="mb-1 flex items-center justify-between border-b-2 border-[#315f50] pb-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wide text-slate-800">
-                    Catatan Wali Kelas
-                  </span>
-                  <span dir="rtl" className="arabic text-[10px] font-semibold text-slate-600">
-                    ملاحظات مربي الفصل
-                  </span>
+            {/* SECTION IV: CATATAN WALI KELAS */}
+            <ReportSection
+              number="IV"
+              title="Catatan Wali Kelas"
+              arabic="ملاحظات مربي الفصل"
+            >
+              <div className="min-h-[42px] border border-slate-300 bg-white p-2.5 text-[9.5px] leading-relaxed text-slate-800">
+                {reportData.homeroomNote ? (
+                  <p>{reportData.homeroomNote}</p>
+                ) : (
+                  <p className="italic text-slate-400">
+                    Pertahankan prestasi belajar, tingkatkan kedisiplinan, dan
+                    terus kembangkan semangat dalam menuntut ilmu di ma'had.
+                  </p>
+                )}
+              </div>
+            </ReportSection>
+
+            {/* SIGNATURE SECTION */}
+            <footer className="mx-[10mm] mt-4 pb-4 text-[9.5px]">
+              <div className="flex justify-between text-center">
+                <div className="w-[180px]">
+                  <p>Mengetahui,</p>
+                  <p className="font-bold">Orang Tua / Wali Santri</p>
+                  <div className="h-12"></div>
+                  <p className="border-b border-slate-400 pb-0.5 font-semibold">
+                    ( ......................................... )
+                  </p>
                 </div>
 
-                <div className="h-[74px] overflow-y-auto rounded border border-slate-300 bg-white p-2 text-[9px] leading-relaxed text-slate-700">
-                  {reportData.homeroomNote ? (
-                    reportData.homeroomNote
-                  ) : (
-                    <span className="italic text-slate-400">
-                      Terus tingkatkan prestasi belajar dan jaga kedisiplinan
-                      selama berada di lingkungan pondok pesantren.
-                    </span>
-                  )}
-                </div>
-              </section>
-            </div>
-
-            {/* TANDA TANGAN */}
-            <section className="report-block mx-[10mm] pb-6 text-[9.5px]">
-              <div className="grid grid-cols-3 gap-4 text-center">
-                <div>
-                  <div className="mb-1 text-slate-600">Mengetahui,</div>
-                  <div className="font-bold text-slate-800">
-                    Orang Tua / Wali Murid
-                  </div>
-                  <div className="h-14" />
-                  <div className="border-b border-slate-400 pb-0.5 font-bold text-slate-800">
-                    ( ........................................ )
-                  </div>
+                <div className="w-[180px]">
+                  <p>Jayapura, {formattedPrintDate}</p>
+                  <p className="font-bold">Wali Kelas</p>
+                  <div className="h-12"></div>
+                  <p className="border-b border-slate-400 pb-0.5 font-semibold">
+                    {reportData.class_name ? `Kelas ${reportData.class_name}` : '.........................................'}
+                  </p>
                 </div>
 
-                <div>
-                  <div className="mb-1 text-slate-600">Wali Kelas</div>
-                  <div className="font-bold text-slate-800">
-                    مربي الفصل
-                  </div>
-                  <div className="h-14" />
-                  <div className="border-b border-slate-400 pb-0.5 font-bold text-slate-800">
-                    ________________________
-                  </div>
-                </div>
-
-                <div>
-                  <div className="mb-1 text-slate-600">
-                    Doyo Baru, {formattedPrintDate}
-                  </div>
-                  <div className="font-bold text-slate-800">
+                <div className="w-[180px]">
+                  <p>Mengetahui,</p>
+                  <p className="font-bold">Pimpinan Pondok Pesantren</p>
+                  <div className="h-12"></div>
+                  <p className="font-bold underline">
                     {principalName}
-                  </div>
-                  <div className="h-14" />
-                  <div className="border-b border-slate-400 pb-0.5 font-bold text-slate-800">
-                    Pimpinan Pesantren
-                  </div>
+                  </p>
                 </div>
               </div>
-            </section>
+            </footer>
+
           </div>
         </main>
       )}
-
-      {/* PRINT STYLES */}
-      <style jsx global>{`
-        .arabic {
-          font-family: 'Amiri', 'Traditional Arabic', serif;
-        }
-
-        @media print {
-          @page {
-            size: 215.9mm 330.2mm;
-            margin: 0;
-          }
-
-          html,
-          body {
-            width: 215.9mm !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #ffffff !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-
-          body * {
-            visibility: hidden;
-          }
-
-          .report-screen,
-          .report-screen * {
-            visibility: visible;
-          }
-
-          .report-screen {
-            position: absolute !important;
-            top: 0 !important;
-            left: 0 !important;
-            width: 215.9mm !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #ffffff !important;
-          }
-
-          .report-document {
-            width: 215.9mm !important;
-            min-height: 330.2mm;
-            margin: 0 !important;
-            padding: 0 !important;
-            box-shadow: none !important;
-          }
-
-          .report-block {
-            break-inside: avoid;
-            page-break-inside: avoid;
-          }
-
-          .report-table {
-            break-inside: auto;
-          }
-
-          .report-row {
-            break-inside: avoid;
-            page-break-inside: avoid;
-          }
-
-          .report-header {
-            break-inside: avoid;
-            page-break-inside: avoid;
-          }
-
-          table {
-            border-collapse: collapse !important;
-          }
-
-          thead {
-            display: table-header-group;
-          }
-
-          tfoot {
-            display: table-footer-group;
-          }
-
-          img {
-            print-color-adjust: exact !important;
-            -webkit-print-color-adjust: exact !important;
-          }
-        }
-      `}</style>
     </>
   );
 }
