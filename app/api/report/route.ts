@@ -3,7 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { buildReportScores } from '@/lib/report-scores';
 import { getAssessmentSubject } from '@/lib/assessment-subject';
-import { latestAttendanceByDay, reportAttendanceRange } from '@/lib/attendance';
+import { attendanceStatusKey, latestAttendanceByDay, reportAttendanceRange } from '@/lib/attendance';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -168,7 +168,7 @@ export async function GET(
     const attendances = latestAttendanceByDay(attendanceRows);
     const attendance = { sakit: 0, izin: 0, alpa: 0 };
     for (const record of attendances) {
-      const status = record.status.trim().toLowerCase();
+      const status = attendanceStatusKey(record.status);
       if (status === 'sakit' || status === 'izin' || status === 'alpa') attendance[status]++;
     }
 
