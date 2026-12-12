@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { buildReportScores } from '@/lib/report-scores';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -14,82 +15,6 @@ const DEFAULT_SETTINGS = {
   semester: 'Ganjil',
   principalName: 'Pimpinan Pesantren',
 };
-
-/* =========================================================
-   TYPE NILAI
-========================================================= */
-
-type CategoryScore = {
-  tpScores: number[];
-  sts: number;
-  sas: number;
-  hasSts: boolean;
-  hasSas: boolean;
-};
-
-type SubjectScore = {
-  ORAL: CategoryScore;
-  WRITTEN: CategoryScore;
-};
-
-/* =========================================================
-   HELPER
-========================================================= */
-
-function createEmptyCategory(): CategoryScore {
-  return {
-    tpScores: [],
-    sts: 0,
-    sas: 0,
-    hasSts: false,
-    hasSas: false,
-  };
-}
-
-function calculateFinalScore(data: CategoryScore) {
-  const tpScores = data.tpScores;
-
-  if (
-    tpScores.length === 0 &&
-    !data.hasSts &&
-    !data.hasSas
-  ) {
-    return null;
-  }
-
-  const totalTP = tpScores.reduce(
-    (total, score) => total + score,
-    0
-  );
-
-  const averageTP =
-    tpScores.length > 0
-      ? totalTP / tpScores.length
-      : 0;
-
-  /*
-- Bila STS / SAS belum ada,
-- gunakan rata-rata TP agar nilai tidak langsung menjadi 0.
-   */
-  const sts = data.hasSts
-    ? data.sts
-    : averageTP;
-
-  const sas = data.hasSas
-    ? data.sas
-    : averageTP;
-
-  /*
-- Bobot (Kurikulum Merdeka / Kemenag):
-- TP  = 2
-- STS = 1
-- SAS = 1
-   */
-  const finalScore =
-    (2 * averageTP + sts + sas) / 4;
-
-  return Math.round(finalScore);
-}
 
 /* =========================================================
    GET REPORT
@@ -143,7 +68,6 @@ export async function GET(
 
     /* =====================================================
        AMBIL DATA SANTRI + PENGATURAN SISTEM
-       (Hanya ambil asesmen yang mata pelajarannya berlevel SMA)
     ===================================================== */
 
     const [student, systemSetting] =
@@ -155,24 +79,6 @@ export async function GET(
 
           include: {
             assessments: {
-              where: {
-                OR: [
-                  {
-                    subject: {
-                      level: 'SMA',
-                    },
-                  },
-                  {
-                    tp: {
-                      cp: {
-                        subject: {
-                          level: 'SMA',
-                        },
-                      },
-                    },
-                  },
-                ],
-              },
               include: {
                 subject: true,
                 tp: {
@@ -249,7 +155,7 @@ export async function GET(
       Array.isArray(student.attendances)
     ) {
       student.attendances.forEach(
-        (attendance: any) => {
+        (attendance) => {
           const status = String(
             attendance.status || ''
           )
@@ -276,187 +182,18 @@ export async function GET(
       );
     }
 
-    /* =====================================================
-2. KELOMPOKKAN NILAI (Pastikan hanya level SMA yang diproses)
-    ===================================================== */
+    const [classroom, totalStudents] = await Promise.all([
+      prisma.classRoom.findUnique({
+        where: { name: student.class_name },
+        select: { level: true },
+      }),
+      prisma.student.count({ where: { class_name: student.class_name } }).catch((error) => {
+        console.warn('[REPORT_TOTAL_STUDENTS]', error);
+        return 1;
+      }),
+    ]);
 
-    const subjectMap:
-      Record<string, SubjectScore> = {};
-
-    if (
-      Array.isArray(student.assessments)
-    ) {
-      student.assessments.forEach(
-        (assessment: any) => {
-          const subjectLevel =
-            assessment.subject?.level ||
-            assessment.tp?.cp?.subject?.level;
-
-          // Proteksi tambahan: Lewati jika level bukan SMA
-          if (subjectLevel && subjectLevel !== 'SMA') {
-            return;
-          }
-
-          const subjectName =
-            assessment.subject?.name ||
-            assessment.tp?.cp?.subject?.name ||
-            'Mata Pelajaran Umum';
-
-          const type = String(
-            assessment.type || ''
-          )
-            .trim()
-            .toUpperCase();
-
-          const rawScore =
-            Number(assessment.score);
-
-          const score =
-            Number.isFinite(rawScore)
-              ? rawScore
-              : 0;
-
-          if (!subjectMap[subjectName]) {
-            subjectMap[subjectName] = {
-              ORAL:
-                createEmptyCategory(),
-
-              WRITTEN:
-                createEmptyCategory(),
-            };
-          }
-
-          const subject =
-            subjectMap[subjectName];
-
-          // NILAI TP LISAN
-          if (
-            type === 'ORAL' ||
-            type === 'TP_ORAL'
-          ) {
-            if (assessment.tpId) {
-              subject.ORAL.tpScores.push(
-                score
-              );
-            }
-          }
-
-          // NILAI TP TERTULIS
-          if (
-            type === 'WRITTEN' ||
-            type === 'TP_WRITTEN'
-          ) {
-            if (assessment.tpId) {
-              subject.WRITTEN.tpScores.push(
-                score
-              );
-            }
-          }
-
-          // STS LISAN
-          if (type === 'STS_ORAL') {
-            subject.ORAL.sts = score;
-            subject.ORAL.hasSts = true;
-          }
-
-          // STS TERTULIS
-          if (
-            type === 'STS_WRITTEN'
-          ) {
-            subject.WRITTEN.sts =
-              score;
-
-            subject.WRITTEN.hasSts =
-              true;
-          }
-
-          // STS UMUM
-          if (type === 'STS') {
-            subject.ORAL.sts = score;
-            subject.ORAL.hasSts = true;
-
-            subject.WRITTEN.sts =
-              score;
-
-            subject.WRITTEN.hasSts =
-              true;
-          }
-
-          // SAS LISAN
-          if (type === 'SAS_ORAL') {
-            subject.ORAL.sas = score;
-            subject.ORAL.hasSas = true;
-          }
-
-          // SAS TERTULIS
-          if (
-            type === 'SAS_WRITTEN'
-          ) {
-            subject.WRITTEN.sas =
-              score;
-
-            subject.WRITTEN.hasSas =
-              true;
-          }
-
-          // SAS UMUM
-          if (type === 'SAS') {
-            subject.ORAL.sas = score;
-            subject.ORAL.hasSas = true;
-
-            subject.WRITTEN.sas =
-              score;
-
-            subject.WRITTEN.hasSas =
-              true;
-          }
-        }
-      );
-    }
-
-    /* =====================================================
-3. HITUNG NILAI RAPOR
-    ===================================================== */
-
-    const scoreRecords: Array<{
-      subjectName: string;
-      type: 'ORAL' | 'WRITTEN';
-      score: number;
-    }> = [];
-
-    Object.entries(
-      subjectMap
-    ).forEach(
-      ([subjectName, categories]) => {
-        const oralScore =
-          calculateFinalScore(
-            categories.ORAL
-          );
-
-        const writtenScore =
-          calculateFinalScore(
-            categories.WRITTEN
-          );
-
-        if (oralScore !== null) {
-          scoreRecords.push({
-            subjectName,
-            type: 'ORAL',
-            score: oralScore,
-          });
-        }
-
-        if (
-          writtenScore !== null
-        ) {
-          scoreRecords.push({
-            subjectName,
-            type: 'WRITTEN',
-            score: writtenScore,
-          });
-        }
-      }
-    );
+    const scoreRecords = buildReportScores(student.assessments);
 
     /* =====================================================
 4. RATA-RATA KESELURUHAN
@@ -480,29 +217,6 @@ export async function GET(
         : 0;
 
     /* =====================================================
-5. JUMLAH SANTRI DALAM KELAS
-    ===================================================== */
-
-    let totalStudents = 1;
-
-    try {
-      totalStudents =
-        await prisma.student.count({
-          where: {
-            class_name:
-              student.class_name,
-          },
-        });
-    } catch (error) {
-      console.warn(
-        '[REPORT_TOTAL_STUDENTS]',
-        error
-      );
-
-      totalStudents = 1;
-    }
-
-    /* =====================================================
 6. KEPRIBADIAN
     ===================================================== */
 
@@ -514,34 +228,26 @@ export async function GET(
               name:
                 'Kelakuan / Perilaku',
               value:
-                (
-                  student.personality as any
-                ).suluk ?? '-',
+                student.personality?.suluk ?? '-',
             },
             {
               arabic: 'المواظبة',
               name:
                 'Kerajinan / Kehadiran',
               value:
-                (
-                  student.personality as any
-                ).muwadhotah ?? '-',
+                student.personality?.muwadhotah ?? '-',
             },
             {
               arabic: 'النظافة',
               name: 'Kebersihan',
               value:
-                (
-                  student.personality as any
-                ).nadzofah ?? '-',
+                student.personality?.nadzofah ?? '-',
             },
             {
               arabic: 'الانضباط',
               name: 'Disiplin',
               value:
-                (
-                  student.personality as any
-                ).indhiplat ?? '-',
+                student.personality?.indhiplat ?? '-',
             },
           ]
         : [];
@@ -552,6 +258,8 @@ export async function GET(
 
     const reportData = {
       ...student,
+
+      classLevel: classroom?.level ?? null,
 
       schoolName:
         settings.schoolName,
@@ -572,9 +280,7 @@ export async function GET(
       personality,
 
       homeroomNote:
-        (
-          student.homeroomNote as any
-        )?.note || '',
+        student.homeroomNote?.note || '',
 
       attendance: {
         sakit,

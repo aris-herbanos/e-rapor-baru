@@ -131,105 +131,97 @@ export async function POST(request: Request) {
   }
 
   try {
-    // Pastikan mata pelajaran benar-benar ada.
-    const subject = await prisma.subject.findUnique({
-      where: { id: subjectId },
-      select: { id: true },
-    });
+    const [subject, student] = await Promise.all([
+      prisma.subject.findUnique({
+        where: { id: subjectId },
+        select: { level: true },
+      }),
+      prisma.student.findUnique({
+        where: { id: studentId },
+        select: { class_name: true },
+      }),
+    ]);
 
     if (!subject) {
       return jsonError('Mata pelajaran tidak ditemukan.', 404);
     }
 
-    // Untuk nilai TP, pastikan TP yang dipilih memang milik mapel tersebut.
-    if (isTP && tpId !== null) {
+    if (!student) {
+      return jsonError('Santri tidak ditemukan.', 404);
+    }
+
+    const classroom = await prisma.classRoom.findUnique({
+      where: { name: student.class_name },
+      select: { level: true, grade: true },
+    });
+
+    if (classroom && classroom.level.trim().toUpperCase() !== subject.level.trim().toUpperCase()) {
+      return jsonError('Jenjang mata pelajaran tidak sesuai dengan kelas santri.', 400);
+    }
+
+    if (tpId !== null) {
       const tp = await prisma.tP.findUnique({
         where: { id: tpId },
-        select: {
-          id: true,
-          cp: { select: { subjectId: true } },
-        },
+        select: { cp: { select: { subjectId: true, grade: true } } },
       });
 
       if (!tp || tp.cp.subjectId !== subjectId) {
-        return jsonError(
-          'Tujuan Pembelajaran tidak sesuai dengan mata pelajaran yang dipilih.',
-          400
-        );
+        return jsonError('Tujuan Pembelajaran tidak sesuai dengan mata pelajaran yang dipilih.', 400);
+      }
+
+      if (classroom && tp.cp.grade !== classroom.grade) {
+        return jsonError('Tujuan Pembelajaran tidak sesuai dengan tingkat kelas santri.', 400);
       }
     }
 
-    // TP dicari berdasarkan studentId + tpId + type.
-    // STS/SAS dicari berdasarkan studentId + subjectId + type.
     const where = isTP
-      ? { studentId, tpId, type }
+      ? { studentId, tpId, type: { in: [type, `TP_${type}`] } }
       : { studentId, subjectId, tpId: null, type };
 
-    const existing = await prisma.assessment.findFirst({
-      where,
-      select: { id: true },
-    });
-
-    const data = {
-      studentId,
-      subjectId,
-      tpId,
-      score,
-      type,
-    };
-
-    const assessment = existing
-      ? await prisma.assessment.update({
-          where: { id: existing.id },
-          data,
-          include: assessmentInclude,
-        })
-      : await prisma.assessment.create({
-          data,
-          include: assessmentInclude,
-        });
-
-    return NextResponse.json(
-      {
-        success: true,
-        message: existing
-          ? 'Nilai asesmen berhasil diperbarui.'
-          : 'Nilai asesmen berhasil disimpan.',
-        assessment,
-      },
-      { status: existing ? 200 : 201 }
-    );
-  } catch (error) {
-    // Jika dua request STS/SAS bersamaan membuat baris yang sama,
-    // indeks unik parsial akan menolak duplikasi. Ambil baris lalu update.
-    if (isPrismaErrorCode(error, 'P2002')) {
+    for (let attempt = 0; ; attempt++) {
       try {
-        const isTP = type === 'ORAL' || type === 'WRITTEN';
-        const existing = await prisma.assessment.findFirst({
-          where: isTP
-            ? { studentId, tpId, type }
-            : { studentId, subjectId, tpId: null, type },
-          select: { id: true },
-        });
-
-        if (existing) {
-          const assessment = await prisma.assessment.update({
-            where: { id: existing.id },
-            data: { subjectId, tpId, score, type },
-            include: assessmentInclude,
+        const { assessment, updated } = await prisma.$transaction(async (tx) => {
+          const existing = await tx.assessment.findFirst({
+            where,
+            select: { id: true },
+            orderBy: { id: 'desc' },
           });
 
-          return NextResponse.json({
+          // Catatan TP lama dapat memakai tipe TP_ORAL / TP_WRITTEN.
+          const assessment = existing
+            ? await tx.assessment.update({
+                where: { id: existing.id },
+                data: { subjectId, score },
+                include: assessmentInclude,
+              })
+            : await tx.assessment.create({
+                data: { studentId, subjectId, tpId, type, score },
+                include: assessmentInclude,
+              });
+
+          return { assessment, updated: !!existing };
+        }, { isolationLevel: 'Serializable' });
+
+        return NextResponse.json(
+          {
             success: true,
-            message: 'Nilai asesmen berhasil diperbarui.',
+            message: updated
+              ? 'Nilai asesmen berhasil diperbarui.'
+              : 'Nilai asesmen berhasil disimpan.',
             assessment,
-          });
+          },
+          { status: updated ? 200 : 201 }
+        );
+      } catch (error) {
+        if (
+          attempt >= 2 ||
+          (!isPrismaErrorCode(error, 'P2034') && !isPrismaErrorCode(error, 'P2002'))
+        ) {
+          throw error;
         }
-      } catch (retryError) {
-        console.error('POST /api/assessment retry:', retryError);
       }
     }
-
+  } catch (error) {
     console.error('POST /api/assessment:', error);
 
     if (isPrismaErrorCode(error, 'P2003')) {

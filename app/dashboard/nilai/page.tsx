@@ -8,13 +8,13 @@ import {
   Users,
   BookOpen,
 } from 'lucide-react';
+import { getAssessmentSubject, type AssessmentSubjectRelations } from '@/lib/assessment-subject';
 
-type AssessmentItem = {
+type AssessmentItem = AssessmentSubjectRelations & {
   id: number;
   studentId: number;
-  tpId: number;
+  tpId: number | null;
   score: number;
-  type: string;
   student?: {
     id: number;
     fullname: string;
@@ -30,6 +30,7 @@ type ClassRoom = {
 type Subject = {
   id: number;
   name: string;
+  level: string;
 };
 
 export default function NilaiPage() {
@@ -109,7 +110,7 @@ export default function NilaiPage() {
 
       const matchSubject =
         !selectedSubject ||
-        String(item.tpId) === selectedSubject;
+        String(getAssessmentSubject(item)?.id) === selectedSubject;
 
       return matchClass && matchSubject;
     });
@@ -293,7 +294,7 @@ export default function NilaiPage() {
               <option value="">Semua Mata Pelajaran</option>
               {subjects.map((subj) => (
                 <option key={subj.id} value={String(subj.id)}>
-                  {subj.name}
+                  {subj.name} ({subj.level})
                 </option>
               ))}
             </select>
@@ -342,6 +343,7 @@ export default function NilaiPage() {
                   <th className="whitespace-nowrap px-3 py-3 text-center">No.</th>
                   <th className="whitespace-nowrap px-3 py-3">Nama Santri</th>
                   <th className="whitespace-nowrap px-3 py-3">Kelas</th>
+                  <th className="whitespace-nowrap px-3 py-3">Mata Pelajaran</th>
                   <th className="whitespace-nowrap px-3 py-3">ID TP</th>
                   <th className="whitespace-nowrap px-3 py-3">Jenis Asesmen</th>
                   <th className="whitespace-nowrap px-3 py-3 text-center">Nilai</th>
@@ -352,6 +354,7 @@ export default function NilaiPage() {
               <tbody>
                 {filteredAssessments.map((item, index) => {
                   const score = Number(item.score) || 0;
+                  const subject = getAssessmentSubject(item);
 
                   return (
                     <tr
@@ -371,7 +374,11 @@ export default function NilaiPage() {
                       </td>
 
                       <td className="whitespace-nowrap px-3 py-3 text-[#50575e]">
-                        #{item.tpId}
+                        {subject ? `${subject.name} (${subject.level})` : '-'}
+                      </td>
+
+                      <td className="whitespace-nowrap px-3 py-3 text-[#50575e]">
+                        {item.tpId === null ? '-' : `#${item.tpId}`}
                       </td>
 
                       <td className="whitespace-nowrap px-3 py-3">
