@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { Prisma } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -658,6 +659,10 @@ export async function POST(request: Request) {
       'Aksi tidak valid.'
     );
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      return errorResponse('Data kurikulum ini masih dipakai oleh asesmen.', 409);
+    }
+
     console.error(
       '🔥 Curriculum API Error:',
       error

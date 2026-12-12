@@ -54,6 +54,11 @@ export default function NilaiPage() {
 
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
+  const [canLinkAssessment, setCanLinkAssessment] = useState(false);
+  const [linkingId, setLinkingId] = useState<number | null>(null);
+  const [destinationSubject, setDestinationSubject] = useState('');
+  const [savingLink, setSavingLink] = useState(false);
+  const [linkError, setLinkError] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
@@ -83,6 +88,7 @@ export default function NilaiPage() {
         throw new Error('Gagal mengambil data dari server.');
       }
 
+      setCanLinkAssessment(assessRes.headers.get('X-Can-Link-Assessment') === 'true');
       setClasses(
         Array.isArray(classData)
           ? classData
@@ -111,6 +117,30 @@ export default function NilaiPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const linkAssessment = async () => {
+    if (linkingId === null || !destinationSubject) return;
+
+    setSavingLink(true);
+    setLinkError('');
+    try {
+      const response = await fetch('/api/assessment', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: linkingId, subjectId: Number(destinationSubject) }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Gagal menautkan mapel.');
+
+      setAssessments(items => items.map(item => item.id === linkingId ? data.assessment : item));
+      setLinkingId(null);
+      setDestinationSubject('');
+    } catch (error) {
+      setLinkError(error instanceof Error ? error.message : 'Gagal menautkan mapel.');
+    } finally {
+      setSavingLink(false);
+    }
+  };
 
   // =========================================================
   // FILTER DATA
@@ -385,6 +415,8 @@ export default function NilaiPage() {
                   const level = classLevels.get(item.student?.class_name ?? '');
                   const wrongLevel = subject && level && subject.level.trim().toUpperCase() !== level;
                   const type = normalizeAssessmentType(item.type);
+                  const canRepair = canLinkAssessment && !subject && item.tpId === null &&
+                    level && /^(STS|SAS)(_(ORAL|WRITTEN))?$/.test(type);
 
                   return (
                     <tr
@@ -406,6 +438,52 @@ export default function NilaiPage() {
                       <td className="whitespace-nowrap px-3 py-3 text-[#50575e]">
                         {subject ? `${subject.name} (${subject.level})` : 'Mapel belum tertaut'}
                         {wrongLevel && <div className="text-xs text-amber-800">Jenjang berbeda dari kelas</div>}
+                        {canRepair && (linkingId === item.id ? (
+                          <form
+                            className="mt-2 flex flex-wrap items-center gap-2"
+                            onSubmit={event => {
+                              event.preventDefault();
+                              void linkAssessment();
+                            }}
+                          >
+                            <label htmlFor={`subject-for-${item.id}`} className="sr-only">
+                              Pilih mapel untuk nilai {item.student?.fullname}
+                            </label>
+                            <select
+                              id={`subject-for-${item.id}`}
+                              value={destinationSubject}
+                              onChange={event => setDestinationSubject(event.target.value)}
+                              disabled={savingLink}
+                              required
+                              className="max-w-[220px] rounded border border-[#8c8f94] px-2 py-1"
+                            >
+                              <option value="">Pilih mata pelajaran</option>
+                              {subjects.filter(item => item.level.trim().toUpperCase() === level).map(subject => (
+                                <option key={subject.id} value={subject.id}>{subject.name}</option>
+                              ))}
+                            </select>
+                            <button type="submit" disabled={savingLink || !destinationSubject} className="rounded bg-[#2271b1] px-2 py-1 text-white disabled:opacity-50">
+                              {savingLink ? 'Menyimpan…' : 'Simpan tautan'}
+                            </button>
+                            <button type="button" disabled={savingLink} onClick={() => setLinkingId(null)} className="text-[#50575e]">
+                              Batal
+                            </button>
+                            {linkError && <p className="basis-full text-xs text-red-700" role="alert">{linkError}</p>}
+                          </form>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={savingLink}
+                            onClick={() => {
+                              setLinkingId(item.id);
+                              setDestinationSubject('');
+                              setLinkError('');
+                            }}
+                            className="mt-1 block font-medium text-[#2271b1] hover:underline"
+                          >
+                            Tautkan mapel
+                          </button>
+                        ))}
                       </td>
 
                       <td className="whitespace-nowrap px-3 py-3 text-[#50575e]">

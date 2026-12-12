@@ -1,7 +1,14 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { requireAdmin } from '@/lib/auth';
+import { Prisma } from '@/generated/prisma/client';
 
 export async function POST(request: Request) {
+  const auth = await requireAdmin();
+  if (!auth.authorized) {
+    return NextResponse.json({ message: auth.message }, { status: auth.status });
+  }
+
   try {
     const { ids } = await request.json();
 
@@ -10,7 +17,7 @@ export async function POST(request: Request) {
     }
 
     // Hapus data berdasarkan array ID
-    await prisma.subject.deleteMany({
+    const deleted = await prisma.subject.deleteMany({
       where: {
         id: {
           in: ids,
@@ -18,8 +25,12 @@ export async function POST(request: Request) {
       },
     });
 
-    return NextResponse.json({ message: `Berhasil menghapus ${ids.length} mata pelajaran.` }, { status: 200 });
+    return NextResponse.json({ message: `Berhasil menghapus ${deleted.count} mata pelajaran.` }, { status: 200 });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      return NextResponse.json({ message: 'Mapel yang masih dipakai oleh asesmen tidak dapat dihapus.' }, { status: 409 });
+    }
+
     console.error('Error bulk deleting subjects:', error);
     return NextResponse.json({ message: 'Gagal melakukan hapus massal mata pelajaran.' }, { status: 500 });
   }

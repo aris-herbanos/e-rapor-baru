@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { requireAuth } from '@/lib/auth';
+import { requireAdmin, requireAuth } from '@/lib/auth';
+import { normalizeAssessmentType } from '@/lib/assessment-subject';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -58,7 +59,10 @@ export async function GET() {
 
     return NextResponse.json(assessments, {
       status: 200,
-      headers: { 'Cache-Control': 'no-store, max-age=0' },
+      headers: {
+        'Cache-Control': 'no-store, max-age=0',
+        'X-Can-Link-Assessment': String(auth.user.role === 'ADMIN'),
+      },
     });
   } catch (error) {
     console.error('GET /api/assessment:', error);
@@ -280,5 +284,85 @@ export async function DELETE(request: Request) {
     }
 
     return jsonError('Gagal menghapus nilai asesmen.', 500);
+  }
+}
+
+export async function PATCH(request: Request) {
+  const auth = await requireAdmin();
+  if (!auth.authorized) return jsonError(auth.message, auth.status);
+
+  const body = await request.json().catch(() => null);
+  const id: unknown = body?.id;
+  const subjectId: unknown = body?.subjectId;
+
+  if (
+    typeof id !== 'number' || !Number.isInteger(id) || id < 1 || id > 2_147_483_647 ||
+    typeof subjectId !== 'number' || !Number.isInteger(subjectId) ||
+    subjectId < 1 || subjectId > 2_147_483_647
+  ) {
+    return jsonError('ID asesmen atau mata pelajaran tidak valid.', 400);
+  }
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const assessment = await tx.assessment.findUnique({
+        where: { id },
+        include: { student: { select: { class_name: true } } },
+      });
+
+      if (!assessment) return jsonError('Data asesmen tidak ditemukan.', 404);
+      if (assessment.subjectId !== null || assessment.tpId !== null) {
+        return jsonError('Asesmen ini sudah memiliki tautan mapel atau TP.', 409);
+      }
+
+      const type = normalizeAssessmentType(assessment.type);
+      if (!/^(STS|SAS)(_(ORAL|WRITTEN))?$/.test(type)) {
+        return jsonError('Hanya nilai STS dan SAS tanpa TP yang bisa ditautkan lewat rekap.', 400);
+      }
+
+      const [subject, classroom] = await Promise.all([
+        tx.subject.findUnique({ where: { id: subjectId } }),
+        tx.classRoom.findUnique({ where: { name: assessment.student.class_name } }),
+      ]);
+
+      if (!subject) return jsonError('Mata pelajaran tidak ditemukan.', 404);
+      if (!classroom || classroom.level.trim().toUpperCase() !== subject.level.trim().toUpperCase()) {
+        return jsonError('Jenjang mata pelajaran harus sesuai dengan kelas santri.', 400);
+      }
+
+      const exam = type.split('_')[0];
+      const existing = await tx.assessment.findMany({
+        where: { studentId: assessment.studentId, subjectId },
+        select: { type: true },
+      });
+      const hasConflict = existing.some((record) => {
+        const existingType = normalizeAssessmentType(record.type);
+        return existingType === type ||
+          existingType === exam ||
+          (type === exam && (existingType === `${exam}_ORAL` || existingType === `${exam}_WRITTEN`));
+      });
+
+      if (hasConflict) {
+        return jsonError('Mapel ini sudah memiliki nilai STS atau SAS untuk komponen yang sama.', 409);
+      }
+
+      const linked = await tx.assessment.update({
+        where: { id, subjectId: null, tpId: null },
+        data: { subjectId },
+        include: assessmentInclude,
+      });
+
+      return NextResponse.json({ success: true, assessment: linked });
+    }, { isolationLevel: 'Serializable' });
+  } catch (error) {
+    if (isPrismaErrorCode(error, 'P2034') || isPrismaErrorCode(error, 'P2025') || isPrismaErrorCode(error, 'P2002')) {
+      return jsonError('Data asesmen berubah. Perbarui rekap sebelum mencoba lagi.', 409);
+    }
+    if (isPrismaErrorCode(error, 'P2003')) {
+      return jsonError('Mata pelajaran tidak ditemukan.', 404);
+    }
+
+    console.error('PATCH /api/assessment:', error);
+    return jsonError('Gagal menautkan mata pelajaran.', 500);
   }
 }
