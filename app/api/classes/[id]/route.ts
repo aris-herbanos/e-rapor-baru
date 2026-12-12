@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { requireAdmin } from '@/lib/auth';
+import { requireAdmin, requireAuth } from '@/lib/auth';
+import { classHasAcademicRecords, renameClassInAcademicRecords } from '@/lib/class-records';
 import { Prisma } from '@/generated/prisma/client';
 
 /* ============================================================
@@ -22,7 +23,7 @@ async function getClassId(context: RouteContext) {
 
   const classId = Number(id);
 
-  if (!Number.isInteger(classId) || classId <= 0) {
+  if (!Number.isInteger(classId) || classId <= 0 || classId > 2_147_483_647) {
     return null;
   }
 
@@ -38,6 +39,11 @@ export async function GET(
   request: Request,
   context: RouteContext
 ) {
+  const auth = await requireAuth();
+  if (!auth.authorized) {
+    return NextResponse.json({ message: auth.message }, { status: auth.status });
+  }
+
   try {
     const classId = await getClassId(context);
 
@@ -114,28 +120,10 @@ export async function PUT(
       );
     }
 
-    /* --------------------------------------------------------
-       CEK KELAS
-    -------------------------------------------------------- */
-
-    const existingClass = await prisma.classRoom.findUnique({
-      where: {
-        id: classId,
-      },
-    });
-
-    if (!existingClass) {
-      return NextResponse.json(
-        {
-          message: 'Kelas tidak ditemukan.',
-        },
-        {
-          status: 404,
-        }
-      );
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ message: 'Data kelas tidak valid.' }, { status: 400 });
     }
-
-    const body = await request.json();
 
     const name = String(body.name ?? '')
       .trim()
@@ -218,60 +206,48 @@ export async function PUT(
       );
     }
 
-    /* --------------------------------------------------------
-       CEK DUPLIKAT NAMA
-
-       Abaikan kelas yang sedang diedit.
-    -------------------------------------------------------- */
-
-    const duplicate = await prisma.classRoom.findFirst({
-      where: {
-        name,
-        NOT: {
-          id: classId,
-        },
-      },
-    });
-
-    if (duplicate) {
-      return NextResponse.json(
-        {
-          message: `Kelas ${name} sudah digunakan.`,
-        },
-        {
-          status: 409,
-        }
-      );
-    }
-
-    /* --------------------------------------------------------
-       UPDATE
-    -------------------------------------------------------- */
-
-    const updatedClass = await prisma.classRoom.update({
-      where: {
-        id: classId,
-      },
-      data: {
-        name,
-        level,
-        grade,
-        ...(homeroomTeacherId !== undefined && { homeroomTeacherId }),
-      },
-    });
-
-    return NextResponse.json(
-      {
-        message: 'Kelas berhasil diperbarui.',
-        data: updatedClass,
-      },
-      {
-        status: 200,
+    return await prisma.$transaction(async (tx) => {
+      const classroom = await tx.classRoom.findUnique({ where: { id: classId } });
+      if (!classroom) {
+        return NextResponse.json({ message: 'Kelas tidak ditemukan.' }, { status: 404 });
       }
-    );
+
+      const renaming = classroom.name !== name;
+      if (renaming && await classHasAcademicRecords(tx, [name])) {
+        return NextResponse.json(
+          { message: `Nama kelas ${name} sudah dipakai oleh data akademik.` },
+          { status: 409 },
+        );
+      }
+
+      const updatedClass = await tx.classRoom.update({
+        where: { id: classId },
+        data: {
+          name,
+          level,
+          grade,
+          ...(homeroomTeacherId !== undefined && { homeroomTeacherId }),
+        },
+      });
+
+      if (renaming) await renameClassInAcademicRecords(tx, classroom.name, name);
+
+      return NextResponse.json({ message: 'Kelas berhasil diperbarui.', data: updatedClass });
+    }, { isolationLevel: 'Serializable' });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
-      return NextResponse.json({ message: 'Guru wali kelas tidak ditemukan.' }, { status: 404 });
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2002' || error.code === 'P2034') {
+        return NextResponse.json(
+          { message: 'Nama kelas sudah digunakan atau datanya baru berubah. Muat ulang daftar kelas.' },
+          { status: 409 },
+        );
+      }
+      if (error.code === 'P2025') {
+        return NextResponse.json({ message: 'Kelas tidak ditemukan.' }, { status: 404 });
+      }
+      if (error.code === 'P2003') {
+        return NextResponse.json({ message: 'Guru wali kelas tidak ditemukan.' }, { status: 404 });
+      }
     }
 
     console.error('PUT /api/classes/[id] ERROR:', error);
@@ -294,89 +270,46 @@ export async function PUT(
 
 export async function DELETE(
   request: Request,
-  context: RouteContext
+  context: RouteContext,
 ) {
+  const auth = await requireAdmin();
+  if (!auth.authorized) {
+    return NextResponse.json({ message: auth.message }, { status: auth.status });
+  }
+
+  const classId = await getClassId(context);
+  if (!classId) {
+    return NextResponse.json({ message: 'ID kelas tidak valid.' }, { status: 400 });
+  }
+
   try {
-    const classId = await getClassId(context);
-
-    if (!classId) {
-      return NextResponse.json(
-        {
-          message: 'ID kelas tidak valid.',
-        },
-        {
-          status: 400,
-        }
-      );
-    }
-
-    /* --------------------------------------------------------
-       CEK KELAS
-    -------------------------------------------------------- */
-
-    const existingClass = await prisma.classRoom.findUnique({
-      where: {
-        id: classId,
-      },
-    });
-
-    if (!existingClass) {
-      return NextResponse.json(
-        {
-          message: 'Kelas tidak ditemukan.',
-        },
-        {
-          status: 404,
-        }
-      );
-    }
-
-    /* --------------------------------------------------------
-       DELETE
-    -------------------------------------------------------- */
-
-    await prisma.classRoom.delete({
-      where: {
-        id: classId,
-      },
-    });
-
-    return NextResponse.json(
-      {
-        message: `Kelas ${existingClass.name} berhasil dihapus.`,
-        deleted: existingClass,
-      },
-      {
-        status: 200,
+    return await prisma.$transaction(async (tx) => {
+      const classroom = await tx.classRoom.findUnique({ where: { id: classId } });
+      if (!classroom) {
+        return NextResponse.json({ message: 'Kelas tidak ditemukan.' }, { status: 404 });
       }
-    );
-  } catch (error: any) {
+
+      if (await classHasAcademicRecords(tx, [classroom.name])) {
+        return NextResponse.json(
+          { message: `Kelas ${classroom.name} masih digunakan oleh data akademik.` },
+          { status: 409 },
+        );
+      }
+
+      const deleted = await tx.classRoom.delete({ where: { id: classId } });
+      return NextResponse.json({ message: `Kelas ${deleted.name} berhasil dihapus.`, deleted });
+    }, { isolationLevel: 'Serializable' });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2025') {
+        return NextResponse.json({ message: 'Kelas tidak ditemukan.' }, { status: 404 });
+      }
+      if (error.code === 'P2034' || error.code === 'P2003') {
+        return NextResponse.json({ message: 'Kelas masih dipakai atau datanya baru berubah.' }, { status: 409 });
+      }
+    }
+
     console.error('DELETE /api/classes/[id] ERROR:', error);
-
-    /*
-      Jika kelas masih dipakai tabel lain dan FK tidak
-      menggunakan Cascade, jangan biarkan server crash.
-    */
-
-    if (error?.code === 'P2003') {
-      return NextResponse.json(
-        {
-          message:
-            'Kelas tidak dapat dihapus karena masih digunakan oleh data lain.',
-        },
-        {
-          status: 409,
-        }
-      );
-    }
-
-    return NextResponse.json(
-      {
-        message: 'Gagal menghapus kelas.',
-      },
-      {
-        status: 500,
-      }
-    );
+    return NextResponse.json({ message: 'Gagal menghapus kelas.' }, { status: 500 });
   }
 }
