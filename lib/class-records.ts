@@ -27,6 +27,4 @@ export async function renameClassInAcademicRecords(
   await tx.student.updateMany({ where: { class_name: from }, data: { class_name: to } });
   await tx.assignment.updateMany({ where, data });
   await tx.attendance.updateMany({ where, data });
-  await tx.personality.updateMany({ where, data });
-  await tx.homeroomNote.updateMany({ where, data });
 }
