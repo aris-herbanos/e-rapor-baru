@@ -157,6 +157,7 @@ export default function AttendancePage() {
   const [loadedRecapRange, setLoadedRecapRange] = useState('');
   const [attendanceDate, setAttendanceDate] = useState(() => schoolAttendanceDay());
   const [readyInput, setReadyInput] = useState('');
+  const [savedInputCount, setSavedInputCount] = useState(0);
   const [inputLoadError, setInputLoadError] = useState('');
   const [reloadInput, setReloadInput] = useState(0);
   const [reloadData, setReloadData] = useState(0);
@@ -296,6 +297,7 @@ export default function AttendancePage() {
           (record: Attendance) => [record.studentId, record.status],
         ));
         if (!controller.signal.aborted) {
+          setSavedInputCount(filteredStudentsByClass.filter(student => existing.has(student.id)).length);
           setClassAttendanceMap(Object.fromEntries(filteredStudentsByClass.map(student => [
             student.id, existing.get(student.id) ?? 'HADIR',
           ])));
@@ -484,8 +486,12 @@ export default function AttendancePage() {
         );
       }
 
+      if (!data?.success || !Array.isArray(data.data) || data.data.length !== payload.length) {
+        throw new Error('Penyimpanan belum terkonfirmasi. Muat ulang presensi sebelum mencoba lagi.');
+      }
+
       setMessage(
-        `Kehadiran ${payload.length} santri kelas ${selectedClass} berhasil disimpan.`
+        `Kehadiran ${data.data.length} santri kelas ${selectedClass} pada ${formatDate(attendanceDate)} berhasil disimpan.`
       );
 
       setMessageType('success');
@@ -1088,7 +1094,13 @@ export default function AttendancePage() {
                             Muat ulang presensi
                           </button>
                         </div>
-                      ) : !inputReady && (
+                      ) : inputReady ? (
+                        <div className="mt-1" role="status">
+                          {savedInputCount} dari {filteredStudentsByClass.length} santri sudah tercatat pada tanggal ini.
+                          {savedInputCount < filteredStudentsByClass.length &&
+                            ' Periksa pilihan status, lalu klik Simpan Absensi untuk mencatatnya.'}
+                        </div>
+                      ) : (
                         <div className="mt-1" role="status">Memuat presensi untuk tanggal ini…</div>
                       )}
                     </div>

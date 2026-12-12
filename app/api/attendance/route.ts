@@ -111,27 +111,65 @@ export async function POST(request: Request) {
         return jsonError('Daftar santri di kelas sudah berubah. Muat ulang sebelum menyimpan presensi.', 409);
       }
 
-      const data = [];
-      for (const { studentId, status, date } of inputs) {
-        const existing = await tx.attendance.findFirst({
-          where: { studentId, date: { gte: date, lt: nextAttendanceDay(date) } },
-          orderBy: { id: 'desc' },
-          select: { id: true },
-        });
+      const studentsByDay = new Map<number, { date: Date; studentIds: number[] }>();
+      for (const { date, studentId } of inputs) {
+        const day = studentsByDay.get(date.getTime()) ?? { date, studentIds: [] };
+        day.studentIds.push(studentId);
+        studentsByDay.set(date.getTime(), day);
+      }
 
-        if (existing) {
-          data.push(await tx.attendance.update({
-            where: { id: existing.id },
-            data: { status },
-            include: { student: true },
-          }));
-        } else {
-          data.push(await tx.attendance.create({
-            data: { studentId, status, date, className: classes.get(studentId) ?? '', day: '' },
-            include: { student: true },
-          }));
+      const existing = await tx.attendance.findMany({
+        where: {
+          OR: [...studentsByDay.values()].map(({ date, studentIds }) => ({
+            studentId: { in: studentIds },
+            date: { gte: date, lt: nextAttendanceDay(date) },
+          })),
+        },
+        select: { id: true, studentId: true, date: true, status: true },
+      });
+
+      const attendanceKey = (studentId: number, date: Date) =>
+        `${studentId}/${date.toISOString().slice(0, 10)}`;
+      const recordsByDay = new Map(latestAttendanceByDay(existing).map(record => [
+        attendanceKey(record.studentId, record.date), record,
+      ]));
+      const updates = new Map<Status, number[]>();
+      const creates: Prisma.AttendanceCreateManyInput[] = [];
+
+      for (const { studentId, status, date } of inputs) {
+        const record = recordsByDay.get(attendanceKey(studentId, date));
+        if (!record) {
+          creates.push({ studentId, status, date, className: classes.get(studentId) ?? '', day: '' });
+        } else if (record.status !== status) {
+          const recordIds = updates.get(status) ?? [];
+          recordIds.push(record.id);
+          updates.set(status, recordIds);
         }
       }
+
+      for (const [status, recordIds] of updates) {
+        await tx.attendance.updateMany({ where: { id: { in: recordIds } }, data: { status } });
+      }
+
+      const created = creates.length
+        ? await tx.attendance.createManyAndReturn({
+            data: creates,
+            select: { id: true },
+          })
+        : [];
+      const recordIds = [...recordsByDay.values(), ...created].map(record => record.id);
+      const saved = await tx.attendance.findMany({
+        where: { id: { in: recordIds } },
+        include: { student: true },
+      });
+      const savedByDay = new Map(saved.map(record => [
+        attendanceKey(record.studentId, record.date), record,
+      ]));
+      const data = inputs.map(({ studentId, date }) => {
+        const record = savedByDay.get(attendanceKey(studentId, date));
+        if (!record) throw new Error('Expected attendance record missing after save');
+        return record;
+      });
 
       return NextResponse.json({ success: true, message: 'Kehadiran berhasil disimpan.', data }, { status: 201 });
     }, { isolationLevel: 'Serializable' });
