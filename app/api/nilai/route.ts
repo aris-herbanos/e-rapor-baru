@@ -1,8 +1,14 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { requireAuth } from '@/lib/auth';
 
 // GET: Ambil data nilai/asesmen berdasarkan kelas atau mata pelajaran
 export async function GET(request: Request) {
+  const auth = await requireAuth();
+  if (!auth.authorized) {
+    return NextResponse.json({ message: auth.message }, { status: auth.status });
+  }
+
   try {
     const { searchParams } = new URL(request.url);
     const className = searchParams.get('className');

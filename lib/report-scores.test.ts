@@ -39,6 +39,30 @@ test('uses one score per TP and gives specific exam scores priority over legacy 
 
   assert.deepEqual(records.map(({ type, score }) => [type, score]), [
     ['ORAL', 70],
-    ['WRITTEN', 20],
+    ['WRITTEN', 80],
   ]);
+});
+
+test('averages available exams when TP is missing and counts an entered zero', () => {
+  const records = buildReportScores([
+    { id: 1, tpId: null, type: 'STS_ORAL', score: 80, subject: smp },
+    { id: 2, tpId: null, type: 'SAS_ORAL', score: 0, subject: smp },
+    { id: 3, tpId: null, type: 'SAS_WRITTEN', score: 78, subject: smp },
+    { id: 4, tpId: null, type: 'STS_ORAL', score: 0, subject: sma },
+  ]);
+
+  assert.deepEqual(records.map(({ subjectId, type, score }) => [subjectId, type, score]), [
+    [1, 'ORAL', 40],
+    [1, 'WRITTEN', 78],
+    [2, 'ORAL', 0],
+  ]);
+});
+
+test('uses the TP average for a missing exam when TP is present', () => {
+  const records = buildReportScores([
+    { id: 1, tpId: 21, type: 'ORAL', score: 80, tp: tpFor(smp) },
+    { id: 2, tpId: null, type: 'STS_ORAL', score: 60, subject: smp },
+  ]);
+
+  assert.equal(records[0]?.score, 75);
 });

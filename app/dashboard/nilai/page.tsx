@@ -8,7 +8,7 @@ import {
   Users,
   BookOpen,
 } from 'lucide-react';
-import { getAssessmentSubject, type AssessmentSubjectRelations } from '@/lib/assessment-subject';
+import { getAssessmentSubject, normalizeAssessmentType, type AssessmentSubjectRelations } from '@/lib/assessment-subject';
 
 type AssessmentItem = AssessmentSubjectRelations & {
   id: number;
@@ -25,6 +25,7 @@ type AssessmentItem = AssessmentSubjectRelations & {
 type ClassRoom = {
   id: number;
   name: string;
+  level: string;
 };
 
 type Subject = {
@@ -32,6 +33,19 @@ type Subject = {
   name: string;
   level: string;
 };
+
+const ASSESSMENT_LABELS = new Map([
+  ['ORAL', 'TP Lisan'],
+  ['WRITTEN', 'TP Tertulis'],
+  ['STS_ORAL', 'STS Lisan'],
+  ['STS_WRITTEN', 'STS Tertulis'],
+  ['SAS_ORAL', 'SAS Lisan'],
+  ['SAS_WRITTEN', 'SAS Tertulis'],
+  ['STS', 'STS Umum'],
+  ['SAS', 'SAS Umum'],
+  ['FORMATIVE', 'Formatif'],
+  ['SUMMATIVE', 'Sumatif'],
+]);
 
 export default function NilaiPage() {
   const [assessments, setAssessments] = useState<AssessmentItem[]>([]);
@@ -102,19 +116,30 @@ export default function NilaiPage() {
   // FILTER DATA
   // =========================================================
 
+  const classLevels = useMemo(
+    () => new Map(classes.map(({ name, level }) => [name, level.trim().toUpperCase()])),
+    [classes]
+  );
+
   const filteredAssessments = useMemo(() => {
     return assessments.filter((item) => {
       const matchClass =
         !selectedClass ||
         item.student?.class_name === selectedClass;
 
-      const matchSubject =
-        !selectedSubject ||
-        String(getAssessmentSubject(item)?.id) === selectedSubject;
+      if (!matchClass) return false;
+      if (!selectedSubject) return true;
+      const subject = getAssessmentSubject(item);
+      const classLevel = classLevels.get(item.student?.class_name ?? '');
 
-      return matchClass && matchSubject;
+      if (selectedSubject === 'unlinked') return !subject;
+      if (selectedSubject === 'wrong-level') {
+        return subject && classLevel && subject.level.trim().toUpperCase() !== classLevel;
+      }
+      return String(subject?.id) === selectedSubject;
+
     });
-  }, [assessments, selectedClass, selectedSubject]);
+  }, [assessments, classLevels, selectedClass, selectedSubject]);
 
   // =========================================================
   // STATISTIK
@@ -292,6 +317,8 @@ export default function NilaiPage() {
               className="h-9 w-full rounded-sm border border-[#8c8f94] bg-white px-2.5 text-[13px] text-[#1d2327] outline-none focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1]"
             >
               <option value="">Semua Mata Pelajaran</option>
+              <option value="unlinked">Mapel belum tertaut</option>
+              <option value="wrong-level">Jenjang mapel berbeda dari kelas</option>
               {subjects.map((subj) => (
                 <option key={subj.id} value={String(subj.id)}>
                   {subj.name} ({subj.level})
@@ -355,6 +382,9 @@ export default function NilaiPage() {
                 {filteredAssessments.map((item, index) => {
                   const score = Number(item.score) || 0;
                   const subject = getAssessmentSubject(item);
+                  const level = classLevels.get(item.student?.class_name ?? '');
+                  const wrongLevel = subject && level && subject.level.trim().toUpperCase() !== level;
+                  const type = normalizeAssessmentType(item.type);
 
                   return (
                     <tr
@@ -374,7 +404,8 @@ export default function NilaiPage() {
                       </td>
 
                       <td className="whitespace-nowrap px-3 py-3 text-[#50575e]">
-                        {subject ? `${subject.name} (${subject.level})` : '-'}
+                        {subject ? `${subject.name} (${subject.level})` : 'Mapel belum tertaut'}
+                        {wrongLevel && <div className="text-xs text-amber-800">Jenjang berbeda dari kelas</div>}
                       </td>
 
                       <td className="whitespace-nowrap px-3 py-3 text-[#50575e]">
@@ -384,12 +415,12 @@ export default function NilaiPage() {
                       <td className="whitespace-nowrap px-3 py-3">
                         <span
                           className={`inline-block rounded-sm px-2 py-1 text-[11px] font-medium ${
-                            item.type === 'FORMATIVE'
+                            type === 'ORAL' || type === 'WRITTEN' || type === 'FORMATIVE'
                               ? 'bg-[#e5f5fa] text-[#0073aa]'
                               : 'bg-[#fcf0d5] text-[#8a6116]'
                           }`}
                         >
-                          {item.type === 'FORMATIVE' ? 'Formatif' : 'Sumatif'}
+                          {ASSESSMENT_LABELS.get(type) ?? (type || 'Jenis belum diketahui')}
                         </span>
                       </td>
 

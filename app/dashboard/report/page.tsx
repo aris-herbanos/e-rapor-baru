@@ -55,6 +55,7 @@ type ReportData = Student & {
   homeroomTeacherName?: string | null;
   attendance?: Attendance | null;
   averageScore?: number | null;
+  unlinkedAssessmentCount?: number;
   totalStudents?: number | null;
   rank?: number | null;
 };
@@ -210,9 +211,11 @@ function ReportSection({
 
 function ScoreTable({
   records,
+  classLevel,
   compact = false,
 }: {
   records: ReportScore[];
+  classLevel: string | null;
   compact?: boolean;
 }) {
   return (
@@ -248,6 +251,8 @@ function ScoreTable({
             (record) => record.subjectId !== subjectId && record.subjectName === subjectName
           );
 
+          const differentLevel = classLevel && subjectLevel.trim().toUpperCase() !== classLevel;
+
           return (
             <tr key={subjectId} className="report-row">
               <td className="border border-slate-300 py-1.5 text-center align-top text-slate-500">
@@ -256,7 +261,7 @@ function ScoreTable({
 
               <td className="border border-slate-300 px-2 py-1.5 text-center align-top">
                 <div className="font-medium leading-tight text-slate-800">
-                  {subjectName}{sharedName && ` (${subjectLevel})`}
+                  {subjectName}{(sharedName || differentLevel) && ` (${subjectLevel})`}
                 </div>
 
                 {arabic && (
@@ -512,6 +517,11 @@ export default function ReportPage() {
     : isSMALevel(reportData?.class_name ?? '');
 
   const records = reportData?.scoreRecords ?? [];
+  const classLevel = reportData?.classLevel?.trim().toUpperCase() || null;
+  const hasDifferentLevel = classLevel && records.some(
+    (record) => record.subjectLevel.trim().toUpperCase() !== classLevel
+  );
+  const unlinkedAssessmentCount = reportData?.unlinkedAssessmentCount ?? 0;
   const oralRecords = records.filter((record) => record.type === 'ORAL');
   const writtenRecords = records.filter((record) => record.type === 'WRITTEN');
 
@@ -738,6 +748,15 @@ export default function ReportPage() {
         </div>
       )}
 
+      {reportData && (hasDifferentLevel || unlinkedAssessmentCount > 0) && (
+        <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 print:hidden" role="status">
+          {hasDifferentLevel && <p>Ada nilai dengan jenjang mapel yang berbeda dari kelas santri.</p>}
+          {unlinkedAssessmentCount > 0 && (
+            <p>{unlinkedAssessmentCount} catatan asesmen belum tertaut ke mapel dan tidak masuk perhitungan rapor.</p>
+          )}
+        </div>
+      )}
+
       {/* REPORT DOCUMENT */}
       {reportData && !loadingReport && (
         <main className="report-screen bg-[#dfe5e2] px-3 py-6 print:bg-white print:p-0">
@@ -854,6 +873,7 @@ export default function ReportPage() {
             >
               <ScoreTable
                 records={oralRecords}
+                classLevel={classLevel}
               />
             </ReportSection>
 
@@ -865,6 +885,7 @@ export default function ReportPage() {
             >
               <ScoreTable
                 records={writtenRecords}
+                classLevel={classLevel}
                 compact={true}
               />
             </ReportSection>

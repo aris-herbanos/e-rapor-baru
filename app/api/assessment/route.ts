@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { requireAuth } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -46,6 +47,9 @@ function isPrismaErrorCode(error: unknown, code: string) {
    GET: AMBIL SELURUH ASESMEN
 ========================================================= */
 export async function GET() {
+  const auth = await requireAuth();
+  if (!auth.authorized) return jsonError(auth.message, auth.status);
+
   try {
     const assessments = await prisma.assessment.findMany({
       include: assessmentInclude,
@@ -69,6 +73,9 @@ export async function GET() {
    STS/SAS: tpId null, subjectId wajib.
 ========================================================= */
 export async function POST(request: Request) {
+  const auth = await requireAuth();
+  if (!auth.authorized) return jsonError(auth.message, auth.status);
+
   let body: Record<string, unknown>;
 
   try {
@@ -236,6 +243,9 @@ export async function POST(request: Request) {
    DELETE: HAPUS NILAI ASESMEN
 ========================================================= */
 export async function DELETE(request: Request) {
+  const auth = await requireAuth();
+  if (!auth.authorized) return jsonError(auth.message, auth.status);
+
   let body: Record<string, unknown>;
 
   try {
