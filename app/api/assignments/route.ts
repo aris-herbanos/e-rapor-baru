@@ -32,15 +32,33 @@ export async function GET() {
   if (!auth.authorized) return jsonError(auth.message, auth.status);
 
   try {
-    const [data, academicYear] = await Promise.all([
-      prisma.assignment.findMany({ include: assignmentInclude, orderBy: { id: 'desc' } }),
+    const [assignments, academicYear] = await Promise.all([
+      prisma.assignment.findMany({ orderBy: { id: 'desc' } }),
       activeAcademicYear(prisma),
     ]);
+
+    const [teachers, subjects] = assignments.length > 0 ? await Promise.all([
+      prisma.teacher.findMany({
+        where: { id: { in: [...new Set(assignments.map(item => item.teacherId))] } },
+        select: assignmentInclude.teacher.select,
+      }),
+      prisma.subject.findMany({
+        where: { id: { in: [...new Set(assignments.map(item => item.subjectId))] } },
+      }),
+    ]) : [[], []];
+    const teacherById = new Map(teachers.map(item => [item.id, item]));
+    const subjectById = new Map(subjects.map(item => [item.id, item]));
+    const data = assignments.map(item => ({
+      ...item,
+      teacher: teacherById.get(item.teacherId) ?? null,
+      subject: subjectById.get(item.subjectId) ?? null,
+    }));
 
     return NextResponse.json({ data, academicYear }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('GET ASSIGNMENTS ERROR:', error);
-    return jsonError('Gagal memuat data penugasan.', 500);
+    const code = error instanceof Prisma.PrismaClientKnownRequestError ? error.code : 'UNEXPECTED';
+    return jsonError(`Gagal memuat data penugasan (${code}).`, 500);
   }
 }
 
