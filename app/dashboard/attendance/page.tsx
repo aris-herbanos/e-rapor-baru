@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { schoolAttendanceDay } from '@/lib/attendance';
+import { buildClassAttendanceRecap, schoolAttendanceDay } from '@/lib/attendance';
 
 import {
   CalendarCheck,
@@ -153,10 +153,13 @@ export default function AttendancePage() {
   const [students, setStudents] = useState<Student[]>([]);
 
   const [selectedClass, setSelectedClass] = useState('');
+  const [recapClass, setRecapClass] = useState<string | null>(null);
+  const [loadedRecapRange, setLoadedRecapRange] = useState('');
   const [attendanceDate, setAttendanceDate] = useState(() => schoolAttendanceDay());
   const [readyInput, setReadyInput] = useState('');
   const [inputLoadError, setInputLoadError] = useState('');
   const [reloadInput, setReloadInput] = useState(0);
+  const [reloadData, setReloadData] = useState(0);
 
   const [classAttendanceMap, setClassAttendanceMap] = useState<
     Record<number, string>
@@ -187,74 +190,56 @@ export default function AttendancePage() {
   // FETCH DATA
   // ==========================================================
 
+  const recapRange = `${rekapStartDate}/${rekapEndDate}`;
+  const recapReady = !loadingData && loadedRecapRange === recapRange;
+  const recapClassName = recapClass ?? selectedClass;
+  const requestRef = useRef<AbortController | null>(null);
+
   const fetchData = useCallback(async () => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
     setLoadingData(true);
+    setLoadedRecapRange('');
 
     try {
-      const url =
-        `/api/attendance?startDate=${rekapStartDate}` +
-        `&endDate=${rekapEndDate}`;
-
+      const hasValidRange = rekapStartDate && rekapEndDate && rekapStartDate <= rekapEndDate;
+      const params = new URLSearchParams({ startDate: rekapStartDate, endDate: rekapEndDate });
+      const options = { cache: 'no-store', signal: controller.signal } as const;
       const [attendanceRes, studentRes] = await Promise.all([
-        fetch(url, { cache: 'no-store' }),
-        fetch('/api/students', { cache: 'no-store' }),
+        hasValidRange ? fetch(`/api/attendance?${params}`, options) : null,
+        fetch('/api/students', options),
       ]);
+      const [attendanceData, studentData] = await Promise.all([
+        attendanceRes?.json(), studentRes.json(),
+      ]);
+      if (controller.signal.aborted) return;
 
-      const attendanceData = await attendanceRes.json();
+      if (!studentRes.ok) throw new Error(studentData?.message || 'Gagal memuat data santri.');
 
-      if (!attendanceRes.ok) {
-        throw new Error(
-          attendanceData?.message ||
-            'Gagal memuat data kehadiran.'
-        );
-      }
-
-      setAttendances(
-        Array.isArray(attendanceData)
-          ? attendanceData
-          : attendanceData?.data || []
-      );
-
-      const studentData = await studentRes.json();
-
-      if (!studentRes.ok) {
-        throw new Error(
-          studentData?.message ||
-            'Gagal memuat data santri.'
-        );
-      }
-
-      const studentList = Array.isArray(studentData)
-        ? studentData
-        : studentData?.data || [];
-
+      const studentList: Student[] = Array.isArray(studentData) ? studentData : studentData?.data || [];
       setStudents(studentList);
+      setSelectedClass(current => current || studentList.find(student => student.class_name)?.class_name || '');
 
-      if (!selectedClass && studentList.length > 0) {
-        const firstClass = studentList.find(
-          (student: Student) => student.class_name
-        )?.class_name;
+      if (!hasValidRange) throw new Error('Isi kedua tanggal. Tanggal awal harus sebelum atau sama dengan tanggal akhir.');
+      if (!attendanceRes?.ok) throw new Error(attendanceData?.message || 'Gagal memuat data kehadiran.');
 
-        if (firstClass) {
-          setSelectedClass(firstClass);
-        }
-      }
+      setAttendances(Array.isArray(attendanceData) ? attendanceData : attendanceData?.data || []);
+      setLoadedRecapRange(recapRange);
     } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : 'Gagal memuat data.'
-      );
-
+      if (controller.signal.aborted) return;
+      setAttendances([]);
+      setMessage(error instanceof Error ? error.message : 'Gagal memuat data.');
       setMessageType('error');
     } finally {
-      setLoadingData(false);
+      if (!controller.signal.aborted) setLoadingData(false);
     }
-  }, [selectedClass, rekapStartDate, rekapEndDate]);
+  }, [recapRange, rekapStartDate, rekapEndDate]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    void fetchData();
+    return () => requestRef.current?.abort();
+  }, [fetchData, reloadData]);
 
   // ==========================================================
   // CLASS LIST
@@ -394,63 +379,9 @@ export default function AttendancePage() {
   // ==========================================================
 
   const studentRecapList = useMemo(() => {
-    if (!selectedClass) return [];
-
-    return filteredStudentsByClass.map((student) => {
-      const records = attendances.filter((attendance) => {
-        if (attendance.studentId !== student.id) return false;
-
-        const dateString = getDateOnly(attendance.date);
-
-        if (
-          rekapStartDate &&
-          dateString < rekapStartDate
-        ) {
-          return false;
-        }
-
-        if (
-          rekapEndDate &&
-          dateString > rekapEndDate
-        ) {
-          return false;
-        }
-
-        return true;
-      });
-
-      const hadir = records.filter(
-        (item) => item.status === 'HADIR'
-      ).length;
-
-      const sakit = records.filter(
-        (item) => item.status === 'SAKIT'
-      ).length;
-
-      const izin = records.filter(
-        (item) => item.status === 'IZIN'
-      ).length;
-
-      const alpa = records.filter(
-        (item) => item.status === 'ALPA'
-      ).length;
-
-      return {
-        ...student,
-        hadir,
-        sakit,
-        izin,
-        alpa,
-        total: hadir + sakit + izin + alpa,
-      };
-    });
-  }, [
-    filteredStudentsByClass,
-    attendances,
-    selectedClass,
-    rekapStartDate,
-    rekapEndDate,
-  ]);
+    if (!recapReady) return [];
+    return buildClassAttendanceRecap(recapClassName, students, attendances);
+  }, [attendances, recapClassName, recapReady, students]);
 
   const historyClassList = useMemo(
     () => Array.from(new Set([
@@ -559,7 +490,7 @@ export default function AttendancePage() {
 
       setMessageType('success');
 
-      await fetchData();
+      setReloadData(version => version + 1);
     } catch (error) {
       setMessage(
         error instanceof Error
@@ -580,7 +511,7 @@ export default function AttendancePage() {
   const handleDirectPrint = () => {
     const printContent = printRef.current?.innerHTML;
 
-    if (!printContent) return;
+    if (!recapReady || !printContent) return;
 
     const printWindow = window.open(
       '',
@@ -655,7 +586,7 @@ export default function AttendancePage() {
             <h2>Pondok Pesantren Terpadu Ulil Albab</h2>
             <h3>Rekapitulasi Kehadiran Santri</h3>
             <p>
-              Kelas ${selectedClass || '-'}
+              <span id="printed-class"></span>
               |
               Periode ${formatDate(rekapStartDate)}
               s/d ${formatDate(rekapEndDate)}
@@ -668,6 +599,8 @@ export default function AttendancePage() {
     `);
 
     printWindow.document.close();
+    const printedClass = printWindow.document.getElementById('printed-class');
+    if (printedClass) printedClass.textContent = `Kelas ${recapClassName}`;
     printWindow.focus();
 
     setTimeout(() => {
@@ -700,7 +633,7 @@ export default function AttendancePage() {
 
         <button
           type="button"
-          onClick={fetchData}
+          onClick={() => setReloadData(version => version + 1)}
           disabled={loadingData}
           className="inline-flex items-center gap-2 rounded-[3px] border border-[#8c8f94] bg-white px-3 py-2 text-[13px] text-[#1d2327] hover:bg-[#f6f7f7] disabled:opacity-50"
         >
@@ -853,17 +786,19 @@ export default function AttendancePage() {
               <div className="relative">
 
                 <select
-                  value={selectedClass}
-                  onChange={(event) =>
-                    setSelectedClass(event.target.value)
-                  }
+                  value={activeTab === 'input' ? selectedClass : recapClassName}
+                  onChange={(event) => {
+                    const className = event.target.value;
+                    if (activeTab === 'input') setSelectedClass(className);
+                    else setRecapClass(className);
+                  }}
                   className="w-full appearance-none rounded-[3px] border border-[#8c8f94] bg-white px-3 py-2 pr-8 text-[13px] focus:border-[#2271b1] focus:outline-none focus:ring-1 focus:ring-[#2271b1]"
                 >
                   <option value="">
                     — Pilih Kelas —
                   </option>
 
-                  {classList.map((className) => (
+                  {(activeTab === 'input' ? classList : historyClassList).map((className) => (
                     <option
                       key={className}
                       value={className}
@@ -1199,7 +1134,7 @@ export default function AttendancePage() {
 
           <div className="p-4">
 
-            {!selectedClass ? (
+            {!recapClassName ? (
 
               <EmptyState
                 title="Pilih Kelas"
@@ -1217,7 +1152,7 @@ export default function AttendancePage() {
                   <div>
 
                     <h3 className="text-[13px] font-medium text-[#1d2327]">
-                      Rekap Kelas {selectedClass}
+                      Rekap Kelas {recapClassName}
                     </h3>
 
                     <p className="mt-1 text-[12px] text-[#646970]">
@@ -1230,7 +1165,7 @@ export default function AttendancePage() {
                   <button
                     type="button"
                     onClick={handleDirectPrint}
-                    disabled={studentRecapList.length === 0}
+                    disabled={!recapReady || studentRecapList.length === 0}
                     className="inline-flex items-center gap-2 rounded-[3px] border border-[#2271b1] bg-[#2271b1] px-3 py-2 text-[12px] text-white hover:bg-[#135e96] disabled:opacity-50"
                   >
                     <Printer size={15} />
@@ -1243,7 +1178,11 @@ export default function AttendancePage() {
 
                 <div ref={printRef}>
 
-                  {studentRecapList.length === 0 ? (
+                  {loadingData ? (
+                    <p role="status" className="p-4 text-[13px]">Memuat rekap kehadiran…</p>
+                  ) : !recapReady ? (
+                    <p className="p-4 text-[13px]">Rekap untuk periode ini belum tersedia.</p>
+                  ) : studentRecapList.length === 0 ? (
 
                     <EmptyState
                       title="Belum Ada Data Rekap"

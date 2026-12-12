@@ -20,14 +20,59 @@ export function nextAttendanceDay(date: Date) {
 }
 
 // Older records may use different times for one calendar day.
-export function latestAttendanceByDay<T extends { id: number; studentId: number; date: Date }>(records: T[]) {
+export function latestAttendanceByDay<T extends { id: number; studentId: number; date: Date | string }>(records: T[]) {
   const days = new Map<string, T>();
   for (const record of records) {
-    const key = `${record.studentId}/${record.date.toISOString().slice(0, 10)}`;
+    const date = typeof record.date === 'string' ? record.date : record.date.toISOString();
+    const key = `${record.studentId}/${date.slice(0, 10)}`;
     const existing = days.get(key);
     if (!existing || record.id > existing.id) days.set(key, record);
   }
   return [...days.values()];
+}
+
+export function attendanceStatusKey(status: string) {
+  const key = status.trim().toUpperCase();
+  switch (key) {
+    case 'HADIR': return 'hadir';
+    case 'SAKIT': return 'sakit';
+    case 'IZIN': return 'izin';
+    case 'ALPA': return 'alpa';
+    default: return null;
+  }
+}
+
+export function buildClassAttendanceRecap(
+  className: string,
+  students: { id: number; fullname: string; class_name?: string | null }[],
+  records: { id: number; studentId: number; date: Date | string; className: string; status: string;
+    student?: { fullname?: string | null } | null }[],
+) {
+  if (!className) return [];
+
+  const rows = new Map<number, {
+    id: number; fullname: string; hadir: number; sakit: number; izin: number; alpa: number; total: number;
+  }>();
+  const addStudent = (id: number, fullname: string) => {
+    const row = { id, fullname, hadir: 0, sakit: 0, izin: 0, alpa: 0, total: 0 };
+    rows.set(id, row);
+    return row;
+  };
+
+  for (const student of students) {
+    if (student.class_name === className) addStudent(student.id, student.fullname);
+  }
+  for (const record of latestAttendanceByDay(records)) {
+    if (record.className !== className) continue;
+    const row = rows.get(record.studentId) ??
+      addStudent(record.studentId, record.student?.fullname || `Santri ID: ${record.studentId}`);
+    const status = attendanceStatusKey(record.status);
+    if (status) {
+      row[status]++;
+      row.total++;
+    }
+  }
+  return [...rows.values()].sort((a, b) => a.fullname.localeCompare(b.fullname, 'id'));
 }
 
 export function reportAttendanceRange(academicYear: string, semester: string) {
