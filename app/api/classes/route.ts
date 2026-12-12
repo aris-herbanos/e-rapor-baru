@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { classHasAcademicRecords } from '@/lib/class-records';
 import { Prisma } from '@/generated/prisma/client';
 import jwt from 'jsonwebtoken';
 
@@ -455,39 +456,38 @@ export async function DELETE(
       );
     }
 
-    const total =
-      await prisma.classRoom.count();
-
-    if (total === 0) {
-      return NextResponse.json(
-        {
+    return await prisma.$transaction(async (tx) => {
+      const classes = await tx.classRoom.findMany({ select: { name: true } });
+      if (classes.length === 0) {
+        return NextResponse.json({
           success: true,
-          message:
-            'Tidak ada data kelas yang perlu dihapus.',
+          message: 'Tidak ada data kelas yang perlu dihapus.',
           deleted: 0,
-        },
-        {
-          status: 200,
-        }
+        });
+      }
+
+      if (await classHasAcademicRecords(tx, classes.map(({ name }) => name))) {
+        return NextResponse.json(
+          { success: false, message: 'Penghapusan massal dibatalkan karena ada kelas yang masih digunakan oleh data akademik.' },
+          { status: 409 },
+        );
+      }
+
+      const result = await tx.classRoom.deleteMany({});
+      return NextResponse.json({
+        success: true,
+        message: `${result.count} kelas berhasil dihapus.`,
+        deleted: result.count,
+      });
+    }, { isolationLevel: 'Serializable' });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+      return NextResponse.json(
+        { success: false, message: 'Data kelas baru berubah. Muat ulang daftar kelas.' },
+        { status: 409 },
       );
     }
 
-    const result =
-      await prisma.classRoom.deleteMany({});
-
-    return NextResponse.json(
-      {
-        success: true,
-        message:
-          `${result.count} kelas berhasil dihapus.`,
-        deleted:
-          result.count,
-      },
-      {
-        status: 200,
-      }
-    );
-  } catch (error) {
     console.error(
       'DELETE /api/classes ERROR:',
       error
