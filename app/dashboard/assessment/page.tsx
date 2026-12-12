@@ -2,9 +2,10 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
+import { normalizeAssessmentType } from '@/lib/assessment-subject';
 
-type ClassRoom = { id: number; name: string };
-type Subject = { id: number; name: string };
+type ClassRoom = { id: number; name: string; level: string; grade: number };
+type Subject = { id: number; name: string; level: string };
 type TP = { id: number; code: string; description: string };
 
 type CP = {
@@ -12,8 +13,7 @@ type CP = {
   code: string;
   description: string;
   subjectId: number;
-  subject?: { name: string };
-  grade?: number;
+  grade: number;
   tps: TP[];
 };
 
@@ -30,11 +30,6 @@ type Assessment = {
   score: number;
   type: string;
 };
-
-function extractGradeNumber(className: string): number {
-  const match = String(className || '').match(/\d+/);
-  return match ? Number(match[0]) : 7;
-}
 
 export default function AssessmentPage() {
   const [classes, setClasses] = useState<ClassRoom[]>([]);
@@ -142,63 +137,19 @@ export default function AssessmentPage() {
   // FILTER SUBJECT
   // =========================================================
 
-  const uniqueSubjects = useMemo(() => {
-    const map = new Map<string, Subject>();
+  const classroom = classes.find((item) => item.name === selectedClass);
+  const classLevel = classroom?.level.trim().toUpperCase();
+  const classGrade = classroom?.grade;
 
-    subjects.forEach((subj) => {
-      const cleanName = String(subj.name || '')
-        .trim()
-        .toLowerCase();
+  const classSubjects = useMemo(
+    () => subjects.filter((subject) => subject.level.trim().toUpperCase() === classLevel),
+    [subjects, classLevel]
+  );
 
-      if (cleanName && !map.has(cleanName)) {
-        map.set(cleanName, subj);
-      }
-    });
-
-    return Array.from(map.values()).sort((a, b) =>
-      a.name.localeCompare(b.name)
-    );
-  }, [subjects]);
-
-  // =========================================================
-  // FILTER CP
-  // =========================================================
-
-  const filteredCPs = useMemo(() => {
-    if (!selectedSubjectId || !selectedClass) return [];
-
-    const selectedSubj = subjects.find(
-      (s) => String(s.id) === String(selectedSubjectId)
-    );
-
-    if (!selectedSubj) return [];
-
-    const targetName = String(selectedSubj.name || '')
-      .trim()
-      .toLowerCase();
-
-    const currentGradeNum = extractGradeNumber(selectedClass);
-
-    return cps.filter((cp) => {
-      const matchSubject =
-        String(cp.subjectId) === String(selectedSubjectId) ||
-        (
-          cp.subject?.name &&
-          String(cp.subject.name).trim().toLowerCase() === targetName
-        );
-
-      if (!matchSubject) return false;
-
-      if (cp.grade !== null && cp.grade !== undefined) {
-        const isCurrentSMA = currentGradeNum >= 10;
-        const isCpSMA = Number(cp.grade) >= 10;
-
-        if (isCurrentSMA !== isCpSMA) return false;
-      }
-
-      return true;
-    });
-  }, [cps, subjects, selectedSubjectId, selectedClass]);
+  const filteredCPs = useMemo(
+    () => cps.filter((cp) => cp.subjectId === Number(selectedSubjectId) && cp.grade === classGrade),
+    [cps, selectedSubjectId, classGrade]
+  );
 
   // =========================================================
   // FILTER STUDENTS
@@ -285,14 +236,14 @@ export default function AssessmentPage() {
           (a) =>
             a.studentId === student.id &&
             a.tpId === tpData.id &&
-            (a.type === 'ORAL' || a.type === 'TP_ORAL')
+            normalizeAssessmentType(a.type) === 'ORAL'
         );
 
         foundWritten = assessments.find(
           (a) =>
             a.studentId === student.id &&
             a.tpId === tpData.id &&
-            (a.type === 'WRITTEN' || a.type === 'TP_WRITTEN')
+            normalizeAssessmentType(a.type) === 'WRITTEN'
         );
       } else {
         const subjectId = Number(selectedSubjectId);
@@ -388,25 +339,15 @@ export default function AssessmentPage() {
             );
           }
 
-          const payload: any = {
+          const payload = {
             studentId: student.id,
             subjectId,
             score,
-            type:
-              activeTarget.targetType === 'TP'
-                ? component
-                : `${activeTarget.targetType}_${component}`,
+            type: activeTarget.targetType === 'TP'
+              ? component
+              : `${activeTarget.targetType}_${component}`,
+            tpId: activeTarget.targetType === 'TP' ? activeTarget.data?.id : null,
           };
-
-          if (activeTarget.targetType === 'TP') {
-            if (!activeTarget.data?.id) {
-              throw new Error(
-                'Tujuan Pembelajaran belum dipilih.'
-              );
-            }
-
-            payload.tpId = activeTarget.data.id;
-          }
 
           const response = await fetch('/api/assessment', {
             method: 'POST',
@@ -416,11 +357,13 @@ export default function AssessmentPage() {
             body: JSON.stringify(payload),
           });
 
-          let result: any = null;
+          let result: { success?: boolean; message?: string } | null = null;
 
           try {
             result = await response.json();
-          } catch {}
+          } catch {
+            // Respons gagal bisa berupa halaman HTML.
+          }
 
           if (!response.ok || result?.success === false) {
             throw new Error(
@@ -449,11 +392,11 @@ export default function AssessmentPage() {
         setMessage('');
         setActiveTarget(null);
       }, 1500);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Gagal menyimpan nilai:', err);
 
       setMessage(
-        `error:${err?.message || 'Terjadi kesalahan saat menyimpan nilai.'}`
+        `error:${err instanceof Error ? err.message : 'Terjadi kesalahan saat menyimpan nilai.'}`
       );
 
       await loadData();
@@ -532,6 +475,7 @@ export default function AssessmentPage() {
               value={selectedClass}
               onChange={(e) => {
                 setSelectedClass(e.target.value);
+                setSelectedSubjectId('');
               }}
               className="w-full rounded-[3px] border border-[#8c8f94] bg-white px-3 py-2 text-[13px] text-[#1d2327] focus:border-[#2271b1] focus:outline-none focus:ring-1 focus:ring-[#2271b1]"
             >
@@ -554,6 +498,7 @@ export default function AssessmentPage() {
 
             <select
               value={selectedSubjectId}
+              disabled={!classroom}
               onChange={(e) => {
                 setSelectedSubjectId(e.target.value);
               }}
@@ -561,7 +506,7 @@ export default function AssessmentPage() {
             >
               <option value="">— Pilih Mata Pelajaran —</option>
 
-              {uniqueSubjects.map((subj) => (
+              {classSubjects.map((subj) => (
                 <option key={subj.id} value={subj.id}>
                   {subj.name}
                 </option>

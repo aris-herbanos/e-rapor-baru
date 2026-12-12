@@ -9,6 +9,7 @@ import {
   UserRound,
   RefreshCw,
 } from 'lucide-react';
+import type { ReportScore } from '@/lib/report-scores';
 
 /* ============================================================
    TYPES
@@ -20,24 +21,6 @@ type Student = {
   fullname: string;
   gender: string;
   class_name: string;
-};
-
-type ScoreRecord = {
-  id: number;
-  score: number | string | null;
-  type: string;
-  subjectName?: string | null;
-  subjectId?: number | null;
-  tpCode?: string | null;
-  tpDescription?: string | null;
-  subject?: { name?: string | null } | null;
-  tp?: {
-    code?: string | null;
-    description?: string | null;
-    cp?: {
-      subject?: { name?: string | null } | null;
-    } | null;
-  } | null;
 };
 
 type PersonalityRecord = {
@@ -60,12 +43,13 @@ type ReportSettings = {
 };
 
 type ReportData = Student & {
+  classLevel?: string | null;
   schoolName?: string;
   academicYear?: string;
   semester?: string;
   principalName?: string;
   settings?: ReportSettings;
-  scoreRecords?: ScoreRecord[];
+  scoreRecords?: ReportScore[];
   personality?: PersonalityRecord[];
   homeroomNote?: string | null;
   attendance?: Attendance | null;
@@ -74,54 +58,32 @@ type ReportData = Student & {
   rank?: number | null;
 };
 
-type SubjectItem = {
-  arabic: string;
-  name: string;
-};
-
-/* ============================================================
-   SUBJECTS
-============================================================ */
-
-const ORAL_SUBJECTS_SMP: SubjectItem[] = [
-  { arabic: 'تجويد', name: 'Tajwid' },
-  { arabic: 'تحفيظ القرآن / تحسين', name: 'Tahfidz / Tahsin' },
-  { arabic: 'المراجعة', name: "Muroja'ah" },
-  { arabic: 'الفقه', name: 'Fiqih' },
-  { arabic: 'اللغة العربية', name: 'Bahasa Arab' },
-  { arabic: 'الخطابة', name: 'Pidato' },
-];
-
-const WRITTEN_SUBJECTS_SMP: SubjectItem[] = [
-  { arabic: 'الحديث', name: 'Hadis' },
-  { arabic: 'التربية الدينية الإسلامية', name: 'Pendidikan Agama Islam' },
-  { arabic: 'الفقه', name: 'Fiqih' },
-  { arabic: 'الثقافة الإسلامية', name: 'Tsaqofah Islamiyah' },
-  { arabic: 'اللغة العربية', name: 'Bahasa Arab' },
-  { arabic: 'النحو و الصرف', name: 'Nahwu / Sorof' },
-  { arabic: 'المحفوظات', name: 'Mahfudzot' },
-  { arabic: 'السيرة النبوية', name: 'Siroh Nabawiyah' },
-  { arabic: 'الإملاء والخط', name: 'Imla dan Khot' },
-];
-
-const ORAL_SUBJECTS_SMA: SubjectItem[] = [
-  { arabic: 'تجويد', name: 'Tajwid' },
-  { arabic: 'تحفيظ القرآن / تحسين', name: 'Tahfidz / Tahsin' },
-  { arabic: 'المراجعة المتقدمة', name: 'Muroja’ah Lanjutan' },
-  { arabic: 'الفقه المقارن', name: 'Fiqih Muqoron' },
-  { arabic: 'محادثة', name: 'Muhadatsah' },
-  { arabic: 'الخطابة والمناظرة', name: 'Pidato & Debat' },
-];
-
-const WRITTEN_SUBJECTS_SMA: SubjectItem[] = [
-  { arabic: 'علوم القرآن', name: 'Ulumul Quran' },
-  { arabic: 'مصطلح الحديث', name: 'Mustholah Hadis' },
-  { arabic: 'أصول الفقه', name: 'Ushul Fiqih' },
-  { arabic: 'التاريخ الإسلامي', name: 'Tarikh Islam' },
-  { arabic: 'البلاغة والأدب', name: 'Balaghoh & Adab' },
-  { arabic: 'النحو والصرف المتقدم', name: 'Nahwu & Sorof Lanjutan' },
-  { arabic: 'التوحيد والعقيدة', name: 'Tauhid & Aqidah' },
-];
+const SUBJECT_ARABIC = new Map([
+  ['Tajwid', 'تجويد'],
+  ['Tahfidz / Tahsin', 'تحفيظ القرآن / تحسين'],
+  ["Muroja'ah", 'المراجعة'],
+  ['Fiqih', 'الفقه'],
+  ['Bahasa Arab', 'اللغة العربية'],
+  ['Pidato', 'الخطابة'],
+  ['Hadis', 'الحديث'],
+  ['Pendidikan Agama Islam', 'التربية الدينية الإسلامية'],
+  ['Tsaqofah Islamiyah', 'الثقافة الإسلامية'],
+  ['Nahwu / Sorof', 'النحو و الصرف'],
+  ['Mahfudzot', 'المحفوظات'],
+  ['Siroh Nabawiyah', 'السيرة النبوية'],
+  ['Imla dan Khot', 'الإملاء والخط'],
+  ['Muroja’ah Lanjutan', 'المراجعة المتقدمة'],
+  ['Fiqih Muqoron', 'الفقه المقارن'],
+  ['Muhadatsah', 'محادثة'],
+  ['Pidato & Debat', 'الخطابة والمناظرة'],
+  ['Ulumul Quran', 'علوم القرآن'],
+  ['Mustholah Hadis', 'مصطلح الحديث'],
+  ['Ushul Fiqih', 'أصول الفقه'],
+  ['Tarikh Islam', 'التاريخ الإسلامي'],
+  ['Balaghoh & Adab', 'البلاغة والأدب'],
+  ['Nahwu & Sorof Lanjutan', 'النحو والصرف المتقدم'],
+  ['Tauhid & Aqidah', 'التوحيد والعقيدة'],
+]);
 
 const PERSONALITY_ASPECTS = [
   { arabic: 'السلوك', name: 'Kelakuan / Perilaku' },
@@ -144,165 +106,10 @@ function normalizeText(value: unknown): string {
     .replace(/\s+/g, ' ');
 }
 
-function normalizeScore(value: unknown): number | null {
-  if (value === null || value === undefined || value === '') return null;
-
-  const numberValue = Number(value);
-
-  if (!Number.isFinite(numberValue)) return null;
-
-  return Math.max(0, Math.min(100, numberValue));
-}
-
-function normalizeType(value: unknown): string {
-  return normalizeText(value);
-}
-
-function typeMatches(
-  databaseType: unknown,
-  requestedType: 'ORAL' | 'WRITTEN'
-): boolean {
-  const type = normalizeType(databaseType);
-
-  if (!type) return false;
-
-  const oralKeywords = [
-    'oral',
-    'lisan',
-    'ujian lisan',
-    'praktik',
-    'praktek',
-    'speaking',
-    'hafalan',
-  ];
-
-  const writtenKeywords = [
-    'written',
-    'tertulis',
-    'ujian tertulis',
-    'tulis',
-    'writing',
-  ];
-
-  const keywords =
-    requestedType === 'ORAL' ? oralKeywords : writtenKeywords;
-
-  return keywords.some((keyword) => {
-    return type === keyword || type.includes(keyword);
-  });
-}
-
-function getDatabaseSubjectName(record: ScoreRecord): string {
-  return (
-    record.subjectName ||
-    record.subject?.name ||
-    record.tp?.cp?.subject?.name ||
-    ''
-  );
-}
-
-function canonicalSubject(value: unknown): string {
-  const name = normalizeText(value);
-
-  const aliases: Record<string, string[]> = {
-    tajwid: ['tajwid', 'ilmu tajwid'],
-    'tahfidz tahsin': [
-      'tahfidz tahsin',
-      'tahfidz',
-      'tahsin',
-      'tahfidz al quran',
-      'tahfiz',
-      'tahfizh',
-      'tahfidzul quran',
-    ],
-    "muroja'ah": [
-      "muroja'ah",
-      'murojaah',
-      'murajaah',
-      "muraja'ah",
-      'murojaah lanjutan',
-      'muroja ah lanjutan',
-    ],
-    fiqih: ['fiqih', 'fikih', 'fiqh', 'fiqih islam', 'fiqih muqoron'],
-    hadis: ['hadis', 'hadits', 'al hadis', 'al hadits', 'mustholah hadis'],
-    'bahasa arab': ['bahasa arab', 'arab', 'muhadatsah'],
-    'nahwu sorof': [
-      'nahwu sorof',
-      'nahwu shorof',
-      'nahwu sharaf',
-      'nahwu',
-      'sorof',
-      'shorof',
-    ],
-    mahfudzot: ['mahfudzot', 'mahfuzhat', 'mahfuzot', 'mahfudzat'],
-    'siroh nabawiyah': [
-      'siroh nabawiyah',
-      'sirah nabawiyah',
-      'siroh',
-      'sirah',
-      'sejarah nabi',
-    ],
-    'imla dan khot': [
-      'imla dan khot',
-      'imla dan khat',
-      'imla',
-      'khot',
-      'khat',
-    ],
-    'pendidikan agama islam': [
-      'pendidikan agama islam',
-      'pai',
-      'agama islam',
-    ],
-    'tsa qafah islamiyah': [
-      'tsa qafah islamiyah',
-      'tsaqofah islamiyah',
-      'tsaqafah islamiyah',
-    ],
-    'ulumul quran': ['ulumul quran', 'ulum al quran'],
-    'ushul fiqih': ['ushul fiqih', 'ushul fikih', 'ushul fiqh'],
-    'tarikh islam': ['tarikh islam', 'sejarah islam'],
-    'balaghoh adab': ['balaghoh adab', 'balaghah adab', 'balaghoh', 'adab'],
-    'tauhid aqidah': ['tauhid aqidah', 'tauhid', 'aqidah', 'akidah'],
-    'pidato debat': ['pidato debat', 'pidato', 'khitobah', 'khutbah'],
-  };
-
-  for (const [canonical, variants] of Object.entries(aliases)) {
-    if (variants.some((variant) => name === normalizeText(variant))) {
-      return canonical;
-    }
-  }
-
-  return name;
-}
-
-function subjectMatches(
-  databaseSubject: unknown,
-  requestedSubject: unknown
-): boolean {
-  const db = canonicalSubject(databaseSubject);
-  const requested = canonicalSubject(requestedSubject);
-
-  if (!db || !requested) return false;
-  if (db === requested) return true;
-
-  if (db.length >= 5 && requested.length >= 5) {
-    return db.includes(requested) || requested.includes(db);
-  }
-
-  return false;
-}
-
 function isSMALevel(className: string): boolean {
-  const raw = normalizeText(className);
-  const compact = raw.replace(/^kelas\s+/, '').trim();
-
-  if (/(^|\D)(10|11|12)(\D|$)/.test(compact)) return true;
-  if (compact.includes('sma') || compact.includes('ulya')) return true;
-
-  const tokens = compact.split(/[^a-z0-9]+/).filter(Boolean);
-
-  return tokens.some((token) => ['x', 'xi', 'xii'].includes(token));
+  const name = normalizeText(className);
+  return /(?:^|\W)(10|11|12|x|xi|xii)(?:\W|$)/.test(name) ||
+    name.includes('sma') || name.includes('ulya');
 }
 
 function getPersonalityValue(
@@ -336,13 +143,6 @@ function getMerdekaCompetencyDescriptions(
   subjectName: string,
   score: number
 ) {
-  if (score <= 0) {
-    return {
-      achieved: `Kompetensi pada mata pelajaran ${subjectName} belum memiliki nilai.`,
-      needsImprovement: `Nilai perlu dilengkapi dan peserta didik perlu mendapatkan tindak lanjut pembelajaran pada mata pelajaran ${subjectName}.`,
-    };
-  }
-
   if (score >= 90) {
     return {
       achieved: `Peserta didik menunjukkan penguasaan kompetensi pada mata pelajaran ${subjectName} dengan sangat baik serta mampu menerapkan materi secara mandiri.`,
@@ -408,14 +208,10 @@ function ReportSection({
 }
 
 function ScoreTable({
-  subjects,
-  getScore,
-  category,
+  records,
   compact = false,
 }: {
-  subjects: SubjectItem[];
-  getScore: (subjectName: string, category: 'ORAL' | 'WRITTEN') => number;
-  category: 'ORAL' | 'WRITTEN';
+  records: ReportScore[];
   compact?: boolean;
 }) {
   return (
@@ -436,36 +232,46 @@ function ScoreTable({
       </thead>
 
       <tbody>
-        {subjects.map((subject, index) => {
-          const score = getScore(subject.name, category);
-          const description = getMerdekaCompetencyDescriptions(
-            subject.name,
-            score
+        {records.length === 0 && (
+          <tr>
+            <td colSpan={4} className="border border-slate-300 py-2 text-center text-slate-500">
+              Belum ada nilai.
+            </td>
+          </tr>
+        )}
+
+        {records.map(({ subjectId, subjectName, subjectLevel, score }, index) => {
+          const arabic = SUBJECT_ARABIC.get(subjectName);
+          const description = getMerdekaCompetencyDescriptions(subjectName, score);
+          const sharedName = records.some(
+            (record) => record.subjectId !== subjectId && record.subjectName === subjectName
           );
 
           return (
-            <tr key={`${category}-${subject.name}`} className="report-row">
+            <tr key={subjectId} className="report-row">
               <td className="border border-slate-300 py-1.5 text-center align-top text-slate-500">
                 {index + 1}
               </td>
 
               <td className="border border-slate-300 px-2 py-1.5 text-center align-top">
                 <div className="font-medium leading-tight text-slate-800">
-                  {subject.name}
+                  {subjectName}{sharedName && ` (${subjectLevel})`}
                 </div>
 
-                <div
-                  dir="rtl"
-                  className={`arabic mt-0.5 font-semibold leading-tight text-slate-500 ${
-                    compact ? 'text-[9.5px]' : 'text-[10.5px]'
-                  }`}
-                >
-                  {subject.arabic}
-                </div>
+                {arabic && (
+                  <div
+                    dir="rtl"
+                    className={`arabic mt-0.5 font-semibold leading-tight text-slate-500 ${
+                      compact ? 'text-[9.5px]' : 'text-[10.5px]'
+                    }`}
+                  >
+                    {arabic}
+                  </div>
+                )}
               </td>
 
               <td className="border border-slate-300 py-1.5 text-center align-top font-bold text-[#477b69]">
-                {score > 0 ? score : '-'}
+                {score}
               </td>
 
               <td className="border border-slate-300 px-2.5 py-1.5 align-top leading-[1.3] text-slate-700">
@@ -689,38 +495,6 @@ export default function ReportPage() {
   };
 
   /* ============================================================
-     GET SCORE
-  ============================================================ */
-
-  const getScoreNumber = (
-    subjectName: string,
-    categoryType: 'ORAL' | 'WRITTEN'
-  ): number => {
-    const records = reportData?.scoreRecords ?? [];
-
-    const matchingScores = records
-      .filter((item) => {
-        const databaseSubject = getDatabaseSubjectName(item);
-
-        return (
-          typeMatches(item.type, categoryType) &&
-          subjectMatches(databaseSubject, subjectName)
-        );
-      })
-      .map((item) => normalizeScore(item.score))
-      .filter((score): score is number => score !== null);
-
-    if (matchingScores.length === 0) return 0;
-
-    const total = matchingScores.reduce(
-      (sum, score) => sum + score,
-      0
-    );
-
-    return Math.round(total / matchingScores.length);
-  };
-
-  /* ============================================================
      REPORT VARIABLES
   ============================================================ */
 
@@ -732,17 +506,13 @@ export default function ReportPage() {
 
   const personality = reportData?.personality ?? [];
 
-  const isSMA = reportData
-    ? isSMALevel(reportData.class_name)
-    : false;
+  const isSMA = reportData?.classLevel
+    ? reportData.classLevel.trim().toUpperCase() === 'SMA'
+    : isSMALevel(reportData?.class_name ?? '');
 
-  const activeOralSubjects = isSMA
-    ? ORAL_SUBJECTS_SMA
-    : ORAL_SUBJECTS_SMP;
-
-  const activeWrittenSubjects = isSMA
-    ? WRITTEN_SUBJECTS_SMA
-    : WRITTEN_SUBJECTS_SMP;
+  const records = reportData?.scoreRecords ?? [];
+  const oralRecords = records.filter((record) => record.type === 'ORAL');
+  const writtenRecords = records.filter((record) => record.type === 'WRITTEN');
 
   const schoolName =
     reportData?.schoolName ||
@@ -1082,9 +852,7 @@ export default function ReportPage() {
               arabic="اختبار الشفوي"
             >
               <ScoreTable
-                subjects={activeOralSubjects}
-                getScore={getScoreNumber}
-                category="ORAL"
+                records={oralRecords}
               />
             </ReportSection>
 
@@ -1095,9 +863,7 @@ export default function ReportPage() {
               arabic="اختبار التحريري"
             >
               <ScoreTable
-                subjects={activeWrittenSubjects}
-                getScore={getScoreNumber}
-                category="WRITTEN"
+                records={writtenRecords}
                 compact={true}
               />
             </ReportSection>
@@ -1205,7 +971,7 @@ export default function ReportPage() {
                 ) : (
                   <p className="italic text-slate-400">
                     Pertahankan prestasi belajar, tingkatkan kedisiplinan, dan
-                    terus kembangkan semangat dalam menuntut ilmu di ma'had.
+                    terus kembangkan semangat dalam menuntut ilmu di ma&apos;had.
                   </p>
                 )}
               </div>
