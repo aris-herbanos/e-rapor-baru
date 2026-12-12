@@ -6,6 +6,7 @@ import {
   useState,
   type FormEvent,
 } from 'react';
+import { INVALID_ACADEMIC_YEAR_MESSAGE, reportAttendanceRange } from '@/lib/attendance';
 
 import {
   Settings,
@@ -161,6 +162,11 @@ export default function SettingsPage() {
         'Semester harus Ganjil atau Genap.',
         'error'
       );
+      return;
+    }
+
+    if (!reportAttendanceRange(cleanAcademicYear, semester)) {
+      showMessage(INVALID_ACADEMIC_YEAR_MESSAGE, 'error');
       return;
     }
 
@@ -430,7 +436,7 @@ export default function SettingsPage() {
                       />
 
                       <p className="mt-1 text-[11px] text-[#646970]">
-                        Contoh: 2026/2027
+                        Gunakan dua tahun berurutan, misalnya 2026/2027.
                       </p>
                     </div>
 

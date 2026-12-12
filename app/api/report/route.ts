@@ -159,10 +159,10 @@ export async function GET(
         console.warn('[REPORT_TOTAL_STUDENTS]', error);
         return 1;
       }),
-      prisma.attendance.findMany({
-        where: { studentId, ...(range && { date: range }) },
+      range ? prisma.attendance.findMany({
+        where: { studentId, date: range },
         orderBy: [{ date: 'desc' }, { id: 'desc' }],
-      }),
+      }) : [],
     ]);
 
     const attendances = latestAttendanceByDay(attendanceRows);
@@ -268,7 +268,7 @@ export async function GET(
       homeroomNote:
         student.homeroomNote?.note || '',
 
-      attendance,
+      attendance: range ? attendance : null,
       attendancePeriod: range && {
         start: range.gte.toISOString().slice(0, 10),
         end: new Date(range.lt.getTime() - 1).toISOString().slice(0, 10),

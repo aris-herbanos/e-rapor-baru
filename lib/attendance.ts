@@ -75,12 +75,16 @@ export function buildClassAttendanceRecap(
   return [...rows.values()].sort((a, b) => a.fullname.localeCompare(b.fullname, 'id'));
 }
 
+export const INVALID_ACADEMIC_YEAR_MESSAGE =
+  'Tahun ajaran harus terdiri dari dua tahun berurutan, misalnya 2026/2027.';
+
 export function reportAttendanceRange(academicYear: string, semester: string) {
   const years = /^(\d{4})\s*\/\s*(\d{4})$/.exec(academicYear.trim());
-  if (!years || Number(years[2]) !== Number(years[1]) + 1) return null;
+  if (!years) return null;
 
   const firstYear = Number(years[1]);
   const secondYear = Number(years[2]);
+  if (firstYear < 1000 || secondYear !== firstYear + 1) return null;
   const currentSemester = semester.trim().toLowerCase();
   if (['ganjil', '1', 'semester 1'].includes(currentSemester)) {
     return { gte: new Date(Date.UTC(firstYear, 6, 1)), lt: new Date(Date.UTC(secondYear, 0, 1)) };
