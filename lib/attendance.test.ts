@@ -27,6 +27,11 @@ test('uses nonoverlapping attendance ranges for the two report semesters', () =>
     gte: new Date('2027-01-01T00:00Z'), lt: new Date('2027-07-01T00:00Z'),
   });
   assert.equal(reportAttendanceRange('2026/2028', 'Genap'), null);
+  assert.equal(reportAttendanceRange('2026-2027', 'Genap'), null);
+  assert.equal(reportAttendanceRange('0001/0002', 'Genap'), null);
+  assert.equal(reportAttendanceRange('2026/2027', 'Semester 3'), null);
+  assert.deepEqual(reportAttendanceRange(' 2026 / 2027 ', 'Semester 2'),
+    reportAttendanceRange('2026/2027', 'Genap'));
 });
 
 test('recaps a transfer under the class recorded on each attendance day', () => {

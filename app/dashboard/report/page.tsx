@@ -445,11 +445,6 @@ export default function ReportPage() {
         personality: Array.isArray(report.personality)
           ? report.personality
           : [],
-        attendance: report.attendance ?? {
-          sakit: 0,
-          izin: 0,
-          alpa: 0,
-        },
       };
 
       setReportData(normalizedReport);
@@ -505,11 +500,7 @@ export default function ReportPage() {
      REPORT VARIABLES
   ============================================================ */
 
-  const attendance: Attendance = reportData?.attendance ?? {
-    sakit: 0,
-    izin: 0,
-    alpa: 0,
-  };
+  const attendance = reportData?.attendance;
 
   const personality = reportData?.personality ?? [];
 
@@ -951,6 +942,11 @@ export default function ReportPage() {
                             {reportData.attendancePeriod.start} – {reportData.attendancePeriod.end}
                           </div>
                         )}
+                        {!attendance && (
+                          <div className="text-[8px] font-normal text-slate-600">
+                            Presensi belum tersedia. Periksa tahun ajaran dan semester di Pengaturan.
+                          </div>
+                        )}
                       </th>
                       <th className="w-[22%] border border-slate-300 py-1.5">
                         Jumlah
@@ -963,7 +959,7 @@ export default function ReportPage() {
                         Sakit / مريض
                       </td>
                       <td className="border border-slate-300 py-1.5 text-center font-bold">
-                        {attendance.sakit} hari
+                        {attendance ? `${attendance.sakit} hari` : '—'}
                       </td>
                     </tr>
                     <tr>
@@ -971,7 +967,7 @@ export default function ReportPage() {
                         Izin / غائب بإذن
                       </td>
                       <td className="border border-slate-300 py-1.5 text-center font-bold">
-                        {attendance.izin} hari
+                        {attendance ? `${attendance.izin} hari` : '—'}
                       </td>
                     </tr>
                     <tr>
@@ -979,7 +975,7 @@ export default function ReportPage() {
                         Alpa / غياب بدون عذر
                       </td>
                       <td className="border border-slate-300 py-1.5 text-center font-bold">
-                        {attendance.alpa} hari
+                        {attendance ? `${attendance.alpa} hari` : '—'}
                       </td>
                     </tr>
                   </tbody>

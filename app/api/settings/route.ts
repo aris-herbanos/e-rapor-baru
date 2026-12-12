@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { INVALID_ACADEMIC_YEAR_MESSAGE, reportAttendanceRange } from '@/lib/attendance';
 import jwt from 'jsonwebtoken';
 
 // ============================================================
@@ -306,6 +307,13 @@ export async function POST(
         {
           status: 400,
         }
+      );
+    }
+
+    if (!reportAttendanceRange(academicYear, semester)) {
+      return NextResponse.json(
+        { success: false, message: INVALID_ACADEMIC_YEAR_MESSAGE },
+        { status: 400 },
       );
     }
 
