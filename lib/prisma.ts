@@ -11,11 +11,14 @@ const pool =
   globalForPrisma.pool ??
   new Pool({
     connectionString: process.env.DATABASE_URL,
+    max: 2,
+    idleTimeoutMillis: 1_000,
+    connectionTimeoutMillis: 10_000,
+    // Vercel can suspend an instance before pg's idle timer fires.
+    ...(process.env.VERCEL === "1" && { maxUses: 1 }),
   });
 
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.pool = pool;
-}
+globalForPrisma.pool = pool;
 
 const adapter = new PrismaPg(pool);
 
@@ -25,9 +28,7 @@ const prisma =
     adapter,
   });
 
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
-}
+globalForPrisma.prisma = prisma;
 
 export { prisma };
 

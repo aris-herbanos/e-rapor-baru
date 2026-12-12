@@ -1,4 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "case \"$VERCEL_ENV\" in production) npm run build && npm exec --no -- prisma migrate deploy ;; preview|development) npm run build ;; *) echo 'Unable to determine the Vercel environment.' >&2; exit 1 ;; esac"
+  "buildCommand": "case \"$VERCEL_ENV\" in production) npm run build && node scripts/migrate-production.mjs ;; preview|development) npm run build ;; *) echo 'Unable to determine the Vercel environment.' >&2; exit 1 ;; esac"
 }
