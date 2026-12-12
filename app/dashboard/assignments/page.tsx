@@ -23,6 +23,7 @@ type Teacher = {
   fullname: string;
   identity_number?: string | null;
   status?: string | null;
+  role?: string | null;
 };
 
 type Subject = {
@@ -31,23 +32,22 @@ type Subject = {
   level?: string | null;
 };
 
+type ClassRoom = {
+  id: number;
+  name: string;
+  level: string;
+  status: string;
+};
+
 type Assignment = {
   id: number;
   teacherId?: number;
   subjectId?: number;
   className?: string | null;
+  academicYear: string;
   teacher?: { id?: number; fullname?: string | null } | null;
   subject?: { id?: number; name?: string | null } | null;
 };
-
-const availableClasses = [
-  '7A', '7B',
-  '8A', '8B',
-  '9A', '9B',
-  '10A', '10B',
-  '11A', '11B',
-  '12A', '12B',
-];
 
 /* =========================================================
    HELPER
@@ -76,21 +76,6 @@ function normalizeArray<T>(
   return [];
 }
 
-function normalizeSubjectName(name: string): string {
-  return String(name || '')
-    .normalize('NFKC')
-    .trim()
-    .replace(/\s+/g, ' ')
-    .toLocaleLowerCase('id-ID');
-}
-
-function getLevelFromClass(classValue: string): 'SMP' | 'SMA' {
-  const match = String(classValue || '').match(/\d+/);
-  const grade = match ? Number(match[0]) : 7;
-
-  return grade >= 10 ? 'SMA' : 'SMP';
-}
-
 function getClassLabel(classValue: string): string {
   return /^kelas\s/i.test(classValue)
     ? classValue
@@ -116,95 +101,28 @@ async function getApiError(
 export default function AssignmentsPage() {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
-  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [allSubjects, setAllSubjects] = useState<Subject[]>([]);
+  const [classes, setClasses] = useState<ClassRoom[]>([]);
+  const [academicYear, setAcademicYear] = useState('');
+  const [yearFilter, setYearFilter] = useState('');
 
   const [teacherId, setTeacherId] = useState('');
   const [subjectId, setSubjectId] = useState('');
-  const [className, setClassName] = useState('7A');
+  const [className, setClassName] = useState('');
 
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState<'success' | 'error'>('success');
 
   const [loading, setLoading] = useState(true);
-  const [subjectLoading, setSubjectLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [search, setSearch] = useState('');
 
-  const activeLevel = getLevelFromClass(className);
-
-  /* =======================================================
-     LOAD SUBJECTS SESUAI JENJANG KELAS
-  ======================================================= */
-
-  const fetchSubjects = useCallback(async (level: 'SMP' | 'SMA') => {
-    try {
-      setSubjectLoading(true);
-      setSubjectId('');
-
-      const response = await fetch(
-        `/api/subjects?level=${level}`,
-        { cache: 'no-store' }
-      );
-
-      if (!response.ok) {
-        throw new Error(
-          await getApiError(
-            response,
-            `Gagal memuat mata pelajaran ${level}.`
-          )
-        );
-      }
-
-      const result = await response.json();
-
-      const subjectData = normalizeArray<Subject>(
-        result,
-        ['subjects', 'subject']
-      );
-
-      // Filter tambahan untuk memastikan jenjang sesuai.
-      const correctLevel = subjectData.filter((subject) => {
-        if (!subject.level) return true;
-
-        return String(subject.level).toUpperCase() === level;
-      });
-
-      // Hilangkan nama mapel yang sama dalam jenjang yang sama.
-      // ID pertama dipertahankan agar relasi penugasan tetap valid.
-      const uniqueSubjects = new Map<string, Subject>();
-
-      for (const subject of correctLevel) {
-        const name = String(subject.name || '').trim();
-
-        if (!name) continue;
-
-        const key = normalizeSubjectName(name);
-
-        if (!uniqueSubjects.has(key)) {
-          uniqueSubjects.set(key, {
-            ...subject,
-            name,
-          });
-        }
-      }
-
-      const finalSubjects = Array.from(uniqueSubjects.values())
-        .sort((a, b) => a.name.localeCompare(b.name, 'id'));
-
-      setSubjects(finalSubjects);
-    } catch (error) {
-      console.error('FETCH SUBJECTS ERROR:', error);
-      setSubjects([]);
-      setMessageType('error');
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : 'Gagal memuat mata pelajaran.'
-      );
-    } finally {
-      setSubjectLoading(false);
-    }
-  }, []);
+  const activeLevel = classes.find(item => item.name === className)?.level.trim().toUpperCase() ?? '';
+  const subjects = useMemo(
+    () => allSubjects.filter(subject => subject.level?.trim().toUpperCase() === activeLevel)
+      .sort((a, b) => a.name.localeCompare(b.name, 'id')),
+    [allSubjects, activeLevel],
+  );
 
   /* =======================================================
      LOAD ASSIGNMENTS & TEACHERS
@@ -215,9 +133,11 @@ export default function AssignmentsPage() {
       setLoading(true);
       setMessage('');
 
-      const [resAssignments, resTeachers] = await Promise.all([
+      const [resAssignments, resTeachers, resClasses, resSubjects] = await Promise.all([
         fetch('/api/assignments', { cache: 'no-store' }),
         fetch('/api/teachers', { cache: 'no-store' }),
+        fetch('/api/classes', { cache: 'no-store' }),
+        fetch('/api/subjects', { cache: 'no-store' }),
       ]);
 
       if (!resAssignments.ok) {
@@ -238,22 +158,28 @@ export default function AssignmentsPage() {
         );
       }
 
-      const assignmentsData = await resAssignments.json();
-      const teachersData = await resTeachers.json();
+      if (!resClasses.ok || !resSubjects.ok) {
+        throw new Error(await getApiError(
+          resClasses.ok ? resSubjects : resClasses,
+          'Gagal memuat kelas atau mata pelajaran.',
+        ));
+      }
 
-      setAssignments(
-        normalizeArray<Assignment>(
-          assignmentsData,
-          ['assignments']
-        )
-      );
+      const [assignmentsData, teachersData, classesData, subjectsData] = await Promise.all([
+        resAssignments.json(), resTeachers.json(), resClasses.json(), resSubjects.json(),
+      ]);
+      const activeClasses = normalizeArray<ClassRoom>(classesData)
+        .filter(item => item.status.trim().toUpperCase() === 'AKTIF');
 
-      setTeachers(
-        normalizeArray<Teacher>(
-          teachersData,
-          ['teachers', 'teacher']
-        )
-      );
+      setAssignments(normalizeArray<Assignment>(assignmentsData, ['assignments']));
+      setAcademicYear(assignmentsData.academicYear);
+      setTeachers(normalizeArray<Teacher>(teachersData, ['teachers']).filter(
+        teacher => teacher.role?.trim().toUpperCase() === 'TEACHER' &&
+          teacher.status?.trim().toUpperCase() === 'AKTIF',
+      ));
+      setClasses(activeClasses);
+      setAllSubjects(normalizeArray<Subject>(subjectsData, ['subjects']));
+      setClassName(current => activeClasses.some(item => item.name === current) ? current : '');
     } catch (error) {
       console.error('FETCH MAIN DATA ERROR:', error);
 
@@ -266,6 +192,8 @@ export default function AssignmentsPage() {
 
       setAssignments([]);
       setTeachers([]);
+      setClasses([]);
+      setAllSubjects([]);
     } finally {
       setLoading(false);
     }
@@ -279,49 +207,15 @@ export default function AssignmentsPage() {
     fetchMainData();
   }, [fetchMainData]);
 
-  /* =======================================================
-     LOAD ULANG MAPEL KETIKA KELAS BERUBAH
-  ======================================================= */
-
-  useEffect(() => {
-    fetchSubjects(activeLevel);
-  }, [activeLevel, fetchSubjects]);
-
-  /* =======================================================
-     REFRESH SEMUA DATA
-  ======================================================= */
-
-  const handleRefresh = async () => {
-    await Promise.all([
-      fetchMainData(),
-      fetchSubjects(activeLevel),
-    ]);
-  };
-
-  /* =======================================================
-     RESET FORM
-  ======================================================= */
-
   const resetForm = () => {
     setTeacherId('');
     setSubjectId('');
-    setClassName('7A');
+    setClassName('');
   };
 
-  /* =======================================================
-     CHANGE CLASS
-  ======================================================= */
-
   const handleClassChange = (value: string) => {
-    const oldLevel = getLevelFromClass(className);
-    const newLevel = getLevelFromClass(value);
-
     setClassName(value);
     setSubjectId('');
-
-    if (oldLevel !== newLevel) {
-      setSubjects([]);
-    }
   };
 
   /* =======================================================
@@ -334,7 +228,7 @@ export default function AssignmentsPage() {
     event.preventDefault();
     setMessage('');
 
-    if (!teacherId || !subjectId || !className) {
+    if (!teacherId || !subjectId || !className || !academicYear) {
       setMessageType('error');
       setMessage(
         'Mohon lengkapi Guru, Mata Pelajaran, dan Kelas.'
@@ -366,6 +260,7 @@ export default function AssignmentsPage() {
           teacherId: Number(teacherId),
           subjectId: Number(subjectId),
           className,
+          academicYear,
         }),
       });
 
@@ -378,13 +273,12 @@ export default function AssignmentsPage() {
         );
       }
 
-      setMessageType('success');
-      setMessage(
-        'Pembagian tugas mengajar berhasil ditambahkan.'
-      );
-
+      const { data: created } = await response.json();
+      setAssignments(items => [created, ...items]);
+      setYearFilter('');
       resetForm();
-      await fetchMainData();
+      setMessageType('success');
+      setMessage('Pembagian tugas mengajar berhasil ditambahkan.');
     } catch (error) {
       setMessageType('error');
       setMessage(
@@ -401,35 +295,26 @@ export default function AssignmentsPage() {
      SEARCH
   ======================================================= */
 
+  const academicYears = useMemo(
+    () => [...new Set(assignments.map(item => item.academicYear))].filter(year => year !== academicYear).sort().reverse(),
+    [academicYear, assignments],
+  );
+  const assignmentsByYear = useMemo(
+    () => yearFilter === 'SEMUA'
+      ? assignments
+      : assignments.filter(item => item.academicYear === (yearFilter || academicYear)),
+    [academicYear, assignments, yearFilter],
+  );
   const filteredAssignments = useMemo(() => {
     const keyword = search.trim().toLocaleLowerCase('id-ID');
+    if (!keyword) return assignmentsByYear;
 
-    if (!keyword) return assignments;
-
-    return assignments.filter((assignment) => {
-      const teacherName = assignment.teacher?.fullname || '';
-      const subjectName = assignment.subject?.name || '';
-      const classValue = assignment.className || '';
-
-      return (
-        teacherName.toLocaleLowerCase('id-ID').includes(keyword) ||
-        subjectName.toLocaleLowerCase('id-ID').includes(keyword) ||
-        classValue.toLocaleLowerCase('id-ID').includes(keyword)
-      );
-    });
-  }, [assignments, search]);
-
-  /* =======================================================
-     SUMMARY
-  ======================================================= */
-
-  const totalClasses = useMemo(() => {
-    return new Set(
-      assignments
-        .map((assignment) => assignment.className)
-        .filter(Boolean)
-    ).size;
-  }, [assignments]);
+    return assignmentsByYear.filter(assignment =>
+      [assignment.teacher?.fullname, assignment.subject?.name, assignment.className]
+        .some(value => value?.toLocaleLowerCase('id-ID').includes(keyword)),
+    );
+  }, [assignmentsByYear, search]);
+  const totalClasses = new Set(assignmentsByYear.map(item => item.className).filter(Boolean)).size;
 
   const selectedTeacher = teachers.find(
     (teacher) => String(teacher.id) === teacherId
@@ -461,13 +346,13 @@ export default function AssignmentsPage() {
 
         <button
           type="button"
-          onClick={handleRefresh}
-          disabled={loading || subjectLoading}
+          onClick={fetchMainData}
+          disabled={loading}
           className="inline-flex items-center justify-center gap-2 self-start rounded-[3px] border border-[#8c8f94] bg-white px-3 py-2 text-[13px] text-[#1d2327] hover:bg-[#f6f7f7] disabled:opacity-50"
         >
           <RefreshCw
             size={15}
-            className={loading || subjectLoading ? 'animate-spin' : ''}
+            className={loading ? 'animate-spin' : ''}
           />
           Perbarui Data
         </button>
@@ -587,7 +472,7 @@ export default function AssignmentsPage() {
         <StatCard
           icon={BookOpen}
           label="Total Tugas Mengajar"
-          value={assignments.length}
+          value={assignmentsByYear.length}
           description="Jumlah pembagian tugas"
         />
 
@@ -595,7 +480,7 @@ export default function AssignmentsPage() {
           icon={Users}
           label="Jumlah Guru"
           value={teachers.length}
-          description="Guru terdaftar"
+          description="Guru aktif yang dapat ditugaskan"
         />
 
         <StatCard
@@ -651,9 +536,7 @@ export default function AssignmentsPage() {
                   {teachers.map((teacher) => (
                     <option key={teacher.id} value={teacher.id}>
                       {teacher.fullname}
-                      {teacher.status === 'Nonaktif'
-                        ? ' (Nonaktif)'
-                        : ''}
+
                     </option>
                   ))}
                 </select>
@@ -684,9 +567,10 @@ export default function AssignmentsPage() {
                   required
                   className="w-full appearance-none rounded-[3px] border border-[#8c8f94] bg-white px-3 py-2.5 pr-9 text-[13px] text-[#1d2327] focus:border-[#2271b1] focus:outline-none focus:ring-1 focus:ring-[#2271b1]"
                 >
-                  {availableClasses.map((classValue) => (
-                    <option key={classValue} value={classValue}>
-                      {getClassLabel(classValue)}
+                  <option value="">— Pilih kelas aktif —</option>
+                  {classes.map(item => (
+                    <option key={item.id} value={item.name}>
+                      {getClassLabel(item.name)}
                     </option>
                   ))}
                 </select>
@@ -712,7 +596,7 @@ export default function AssignmentsPage() {
                 </label>
 
                 <span className="rounded-[3px] bg-[#eaf3fb] px-2 py-1 text-[10px] font-semibold text-[#2271b1]">
-                  Jenjang {activeLevel}
+                  Jenjang {activeLevel || '—'}
                 </span>
               </div>
 
@@ -721,14 +605,14 @@ export default function AssignmentsPage() {
                   value={subjectId}
                   onChange={(event) => setSubjectId(event.target.value)}
                   required
-                  disabled={subjectLoading || subjects.length === 0}
+                  disabled={loading || subjects.length === 0}
                   className="w-full appearance-none rounded-[3px] border border-[#8c8f94] bg-white px-3 py-2.5 pr-9 text-[13px] text-[#1d2327] focus:border-[#2271b1] focus:outline-none focus:ring-1 focus:ring-[#2271b1] disabled:bg-[#f6f7f7]"
                 >
                   <option value="">
-                    {subjectLoading
+                    {loading
                       ? `Memuat mapel ${activeLevel}...`
                       : subjects.length === 0
-                        ? `Belum ada mapel ${activeLevel}`
+                        ? activeLevel ? `Belum ada mapel ${activeLevel}` : 'Pilih kelas terlebih dahulu'
                         : '— Pilih Mata Pelajaran —'}
                   </option>
 
@@ -746,11 +630,15 @@ export default function AssignmentsPage() {
               </div>
 
               <p className="mt-1 text-[11px] text-[#646970]">
-                {subjectLoading
+                {loading
                   ? 'Sedang mengambil daftar mata pelajaran...'
-                  : `${subjects.length} mata pelajaran tersedia untuk jenjang ${activeLevel}.`}
+                  : activeLevel ? `${subjects.length} mata pelajaran tersedia untuk jenjang ${activeLevel}.` : 'Jenjang mengikuti Data Kelas.'}
               </p>
             </div>
+
+            <p className="text-xs text-[#646970]">
+              Tahun ajaran aktif <strong>{academicYear || '—'}</strong>
+            </p>
 
             {/* PREVIEW */}
 
@@ -791,7 +679,6 @@ export default function AssignmentsPage() {
               disabled={
                 submitting ||
                 loading ||
-                subjectLoading ||
                 teachers.length === 0 ||
                 subjects.length === 0
               }
@@ -833,12 +720,22 @@ export default function AssignmentsPage() {
                 </h2>
 
                 <p className="mt-1 text-[12px] text-[#646970]">
-                  {filteredAssignments.length === assignments.length
-                    ? `${assignments.length} tugas mengajar terdaftar`
-                    : `Menampilkan ${filteredAssignments.length} dari ${assignments.length} tugas`}
+                  {filteredAssignments.length === assignmentsByYear.length
+                    ? `${assignmentsByYear.length} tugas mengajar terdaftar`
+                    : `Menampilkan ${filteredAssignments.length} dari ${assignmentsByYear.length} tugas`}
                 </p>
               </div>
 
+              <select
+                aria-label="Filter tahun ajaran"
+                value={yearFilter}
+                onChange={event => setYearFilter(event.target.value)}
+                className="rounded border border-[#8c8f94] bg-white px-2 py-2 text-[13px]"
+              >
+                <option value="">Tahun aktif {academicYear}</option>
+                <option value="SEMUA">Semua tahun ajaran</option>
+                {academicYears.map(year => <option key={year} value={year}>{year}</option>)}
+              </select>
               <div className="relative w-full sm:w-64">
                 <Search
                   size={16}
@@ -884,7 +781,7 @@ export default function AssignmentsPage() {
               </h3>
 
               <p className="mt-2 text-[12px] text-[#646970]">
-                Coba gunakan kata kunci lain.
+                Coba gunakan kata kunci atau tahun ajaran lain.
               </p>
 
               <button
@@ -912,6 +809,7 @@ export default function AssignmentsPage() {
                     <th className="w-28 px-4 py-3 text-center font-medium">
                       Kelas
                     </th>
+                    <th className="px-4 py-3 font-medium">Tahun Ajaran</th>
                   </tr>
                 </thead>
 
@@ -948,6 +846,7 @@ export default function AssignmentsPage() {
                           {assignment.className || '-'}
                         </span>
                       </td>
+                      <td className="whitespace-nowrap px-4 py-3">{assignment.academicYear}</td>
                     </tr>
                   ))}
                 </tbody>

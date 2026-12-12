@@ -1,396 +1,125 @@
 import { NextResponse } from 'next/server';
+import { Prisma } from '@/generated/prisma/client';
 import prisma from '@/lib/prisma';
 import { requireAdmin } from '@/lib/auth';
 
-// ============================================================
-// GET
-// Ambil semua data penugasan
-// HANYA ADMIN
-// ============================================================
+const DEFAULT_ACADEMIC_YEAR = '2026/2027';
+
+const assignmentInclude = {
+  teacher: {
+    select: {
+      id: true, identity_number: true, fullname: true, birth_date: true,
+      education: true, address: true, role: true, status: true,
+    },
+  },
+  subject: true,
+} satisfies Prisma.AssignmentInclude;
+
+async function activeAcademicYear(db: Pick<Prisma.TransactionClient, 'systemSetting'>) {
+  const setting = await db.systemSetting.findFirst({
+    orderBy: { id: 'asc' },
+    select: { academicYear: true },
+  });
+  return setting?.academicYear.trim() || DEFAULT_ACADEMIC_YEAR;
+}
+
+function jsonError(message: string, status: number) {
+  return NextResponse.json({ message }, { status });
+}
 
 export async function GET() {
+  const auth = await requireAdmin();
+  if (!auth.authorized) return jsonError(auth.message, auth.status);
+
   try {
-    // --------------------------------------------------------
-    // CEK AUTHORIZATION
-    // --------------------------------------------------------
+    const [data, academicYear] = await Promise.all([
+      prisma.assignment.findMany({ include: assignmentInclude, orderBy: { id: 'desc' } }),
+      activeAcademicYear(prisma),
+    ]);
 
-    const auth = await requireAdmin();
-
-    if (!auth.authorized) {
-      return NextResponse.json(
-        {
-          message: auth.message,
-        },
-        {
-          status: auth.status,
-        }
-      );
-    }
-
-    // --------------------------------------------------------
-    // AMBIL DATA
-    // --------------------------------------------------------
-
-    const assignments =
-      await prisma.assignment.findMany({
-        include: {
-          teacher: {
-            select: {
-              id: true,
-              identity_number: true,
-              fullname: true,
-              birth_date: true,
-              education: true,
-              address: true,
-              role: true,
-              status: true,
-            },
-          },
-
-          subject: true,
-        },
-
-        orderBy: {
-          id: 'desc',
-        },
-      });
-
-    // --------------------------------------------------------
-    // RESPONSE
-    // --------------------------------------------------------
-
-    return NextResponse.json(
-      {
-        data: assignments,
-      },
-      {
-        status: 200,
-      }
-    );
-
+    return NextResponse.json({ data, academicYear }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    console.error(
-      'GET ASSIGNMENTS ERROR:',
-      error
-    );
-
-    return NextResponse.json(
-      {
-        message:
-          'Gagal memuat data penugasan.',
-      },
-      {
-        status: 500,
-      }
-    );
+    console.error('GET ASSIGNMENTS ERROR:', error);
+    return jsonError('Gagal memuat data penugasan.', 500);
   }
 }
 
+export async function POST(request: Request) {
+  const auth = await requireAdmin();
+  if (!auth.authorized) return jsonError(auth.message, auth.status);
 
-// ============================================================
-// POST
-// Tambah penugasan guru
-// HANYA ADMIN
-// ============================================================
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return jsonError('Data penugasan tidak valid.', 400);
+  }
 
-export async function POST(
-  request: Request
-) {
+  const teacherId = Number(body.teacherId);
+  const subjectId = Number(body.subjectId);
+  const className = typeof body.className === 'string' ? body.className.trim() : '';
+  const expectedYear = body.academicYear;
+
+  if (
+    (typeof body.teacherId !== 'number' && typeof body.teacherId !== 'string') ||
+    (typeof body.subjectId !== 'number' && typeof body.subjectId !== 'string') ||
+    !Number.isInteger(teacherId) || teacherId < 1 || teacherId > 2_147_483_647 ||
+    !Number.isInteger(subjectId) || subjectId < 1 || subjectId > 2_147_483_647 || !className ||
+    (expectedYear !== undefined && (typeof expectedYear !== 'string' || !expectedYear.trim()))
+  ) {
+    return jsonError('Guru, mata pelajaran, kelas, atau tahun ajaran tidak valid.', 400);
+  }
+
   try {
-    // --------------------------------------------------------
-    // CEK AUTHORIZATION
-    // --------------------------------------------------------
-
-    const auth = await requireAdmin();
-
-    if (!auth.authorized) {
-      return NextResponse.json(
-        {
-          message: auth.message,
-        },
-        {
-          status: auth.status,
-        }
-      );
-    }
-
-    // --------------------------------------------------------
-    // AMBIL BODY
-    // --------------------------------------------------------
-
-    const body = await request.json();
-
-    const teacherId = Number(
-      body.teacherId
-    );
-
-    const subjectId = Number(
-      body.subjectId
-    );
-
-    const className = String(
-      body.className ?? ''
-    ).trim();
-
-    // --------------------------------------------------------
-    // VALIDASI
-    // --------------------------------------------------------
-
-    if (
-      !teacherId ||
-      !subjectId ||
-      !className
-    ) {
-      return NextResponse.json(
-        {
-          message:
-            'Guru, Mata Pelajaran, dan Kelas wajib dipilih!',
-        },
-        {
-          status: 400,
-        }
-      );
-    }
-
-    if (
-      !Number.isInteger(teacherId) ||
-      !Number.isInteger(subjectId)
-    ) {
-      return NextResponse.json(
-        {
-          message:
-            'ID Guru atau ID Mata Pelajaran tidak valid.',
-        },
-        {
-          status: 400,
-        }
-      );
-    }
-
-    // --------------------------------------------------------
-    // CEK GURU
-    // --------------------------------------------------------
-
-    const teacher =
-      await prisma.teacher.findUnique({
-        where: {
-          id: teacherId,
-        },
-
-        select: {
-          id: true,
-          fullname: true,
-          role: true,
-          status: true,
-        },
-      });
-
-    if (!teacher) {
-      return NextResponse.json(
-        {
-          message:
-            'Data guru tidak ditemukan.',
-        },
-        {
-          status: 404,
-        }
-      );
-    }
-
-    // --------------------------------------------------------
-    // PASTIKAN YANG DITUGASKAN MEMANG GURU
-    // --------------------------------------------------------
-
-    if (
-      String(teacher.role).toUpperCase() !==
-      'TEACHER'
-    ) {
-      return NextResponse.json(
-        {
-          message:
-            'Akun yang dipilih bukan akun guru.',
-        },
-        {
-          status: 400,
-        }
-      );
-    }
-
-    // --------------------------------------------------------
-    // CEK STATUS GURU
-    // --------------------------------------------------------
-
-    if (
-      String(teacher.status).toLowerCase() ===
-      'nonaktif'
-    ) {
-      return NextResponse.json(
-        {
-          message:
-            'Guru tersebut sedang berstatus Nonaktif.',
-        },
-        {
-          status: 400,
-        }
-      );
-    }
-
-    // --------------------------------------------------------
-    // CEK MATA PELAJARAN
-    // --------------------------------------------------------
-
-    const subject =
-      await prisma.subject.findUnique({
-        where: {
-          id: subjectId,
-        },
-
-        select: {
-          id: true,
-          name: true,
-        },
-      });
-
-    if (!subject) {
-      return NextResponse.json(
-        {
-          message:
-            'Mata pelajaran tidak ditemukan.',
-        },
-        {
-          status: 404,
-        }
-      );
-    }
-
-    // --------------------------------------------------------
-    // CEK DUPLIKAT PENUGASAN
-    //
-    // Guru + Mapel + Kelas yang sama
-    // tidak boleh dibuat dua kali.
-    //
-    // Catatan:
-    // Pemeriksaan ini tetap aman meskipun
-    // database belum memiliki unique constraint.
-    // --------------------------------------------------------
-
-    const existingAssignment =
-      await prisma.assignment.findFirst({
-        where: {
-          teacherId,
-          subjectId,
-          className,
-        },
-
-        select: {
-          id: true,
-        },
-      });
-
-    if (existingAssignment) {
-      return NextResponse.json(
-        {
-          message:
-            'Penugasan guru untuk mata pelajaran dan kelas tersebut sudah ada.',
-        },
-        {
-          status: 409,
-        }
-      );
-    }
-
-    // --------------------------------------------------------
-    // CREATE ASSIGNMENT
-    // --------------------------------------------------------
-
-    const newAssignment =
-      await prisma.assignment.create({
-        data: {
-          teacherId,
-          subjectId,
-          className,
-        },
-
-        include: {
-          teacher: {
-            select: {
-              id: true,
-              identity_number: true,
-              fullname: true,
-              birth_date: true,
-              education: true,
-              address: true,
-              role: true,
-              status: true,
-            },
-          },
-
-          subject: true,
-        },
-      });
-
-    // --------------------------------------------------------
-    // RESPONSE
-    // --------------------------------------------------------
-
-    return NextResponse.json(
-      {
-        message:
-          'Penugasan berhasil disimpan.',
-
-        data: newAssignment,
-      },
-      {
-        status: 201,
+    return await prisma.$transaction(async (tx) => {
+      const academicYear = await activeAcademicYear(tx);
+      if (expectedYear !== undefined && expectedYear.trim() !== academicYear) {
+        return jsonError('Tahun ajaran aktif berubah. Muat ulang sebelum menyimpan.', 409);
       }
-    );
 
-  } catch (error: any) {
-    console.error(
-      'CREATE ASSIGNMENT ERROR:',
-      error
-    );
+      const teacher = await tx.teacher.findUnique({
+        where: { id: teacherId },
+        select: { role: true, status: true },
+      });
+      const subject = await tx.subject.findUnique({ where: { id: subjectId }, select: { level: true } });
+      const classroom = await tx.classRoom.findUnique({
+        where: { name: className },
+        select: { level: true, status: true },
+      });
 
-    // --------------------------------------------------------
-    // PRISMA ERROR
-    // --------------------------------------------------------
+      if (!teacher) return jsonError('Data guru tidak ditemukan.', 404);
+      if (!subject) return jsonError('Mata pelajaran tidak ditemukan.', 404);
+      if (!classroom) return jsonError('Kelas tidak ditemukan di Data Kelas.', 404);
 
-    if (
-      error?.code === 'P2002'
-    ) {
-      return NextResponse.json(
-        {
-          message:
-            'Penugasan tersebut sudah terdaftar.',
-        },
-        {
-          status: 409,
-        }
-      );
-    }
-
-    if (
-      error?.code === 'P2003'
-    ) {
-      return NextResponse.json(
-        {
-          message:
-            'Guru atau Mata Pelajaran yang dipilih tidak ditemukan.',
-        },
-        {
-          status: 400,
-        }
-      );
-    }
-
-    return NextResponse.json(
-      {
-        message:
-          'Gagal menyimpan penugasan guru.',
-      },
-      {
-        status: 500,
+      if (teacher.role.trim().toUpperCase() !== 'TEACHER') {
+        return jsonError('Akun yang dipilih bukan akun guru.', 400);
       }
-    );
+      if (teacher.status.trim().toUpperCase() !== 'AKTIF') {
+        return jsonError('Guru yang dipilih sedang tidak aktif.', 400);
+      }
+      if (classroom.status.trim().toUpperCase() !== 'AKTIF') {
+        return jsonError('Kelas yang dipilih sedang tidak aktif.', 400);
+      }
+      if (classroom.level.trim().toUpperCase() !== subject.level.trim().toUpperCase()) {
+        return jsonError('Jenjang mata pelajaran tidak sesuai dengan jenjang kelas.', 400);
+      }
+
+      const data = await tx.assignment.create({
+        data: { teacherId, subjectId, className, academicYear },
+        include: assignmentInclude,
+      });
+
+      return NextResponse.json({ message: 'Penugasan berhasil disimpan.', data }, { status: 201 });
+    }, { isolationLevel: 'Serializable' });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2002') {
+        return jsonError('Penugasan ini sudah terdaftar pada tahun ajaran aktif.', 409);
+      }
+      if (error.code === 'P2034' || error.code === 'P2003') {
+        return jsonError('Data penugasan baru berubah. Muat ulang sebelum menyimpan.', 409);
+      }
+    }
+
+    console.error('CREATE ASSIGNMENT ERROR:', error);
+    return jsonError('Gagal menyimpan penugasan guru.', 500);
   }
 }
