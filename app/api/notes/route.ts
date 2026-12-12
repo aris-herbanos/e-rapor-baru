@@ -1,55 +1,56 @@
 import { NextResponse } from 'next/server';
-import prisma from '@/lib/prisma'; // Menggunakan instance prisma terpusat
+import prisma from '@/lib/prisma';
+import { requireAuth } from '@/lib/auth';
+import { classRecordText, parseClassRecords, studentsStillInClass } from '@/lib/student-class-records';
 
-// GET: Ambil catatan berdasarkan kelas
 export async function GET(request: Request) {
+  const auth = await requireAuth();
+  if (!auth.authorized) return NextResponse.json({ message: auth.message }, { status: auth.status });
+
+  const className = new URL(request.url).searchParams.get('className')?.trim();
+  if (!className) return NextResponse.json({ message: 'Kelas wajib diisi' }, { status: 400 });
+
   try {
-    const { searchParams } = new URL(request.url);
-    const className = searchParams.get('className');
-
-    if (!className) {
-      return NextResponse.json({ message: 'Kelas wajib diisi' }, { status: 400 });
-    }
-
     const notes = await prisma.homeroomNote.findMany({
-      where: { className },
+      where: { student: { class_name: className } },
     });
-
-    return NextResponse.json(notes, { status: 200 });
+    return NextResponse.json(notes, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Error fetching homeroom notes:', error);
     return NextResponse.json({ message: 'Gagal memuat catatan wali kelas' }, { status: 500 });
   }
 }
 
-// POST: Simpan / Update catatan massal
 export async function POST(request: Request) {
+  const auth = await requireAuth();
+  if (!auth.authorized) return NextResponse.json({ message: auth.message }, { status: auth.status });
+
+  const payload = parseClassRecords(await request.json().catch(() => null));
+  if (!payload) {
+    return NextResponse.json({ message: 'Kelas atau daftar santri tidak valid.' }, { status: 400 });
+  }
+
+  const { className, records } = payload;
   try {
-    const { className, records } = await request.json();
-    // records berupa array: [{ studentId, note }]
+    return await prisma.$transaction(async (tx) => {
+      if (!await studentsStillInClass(tx, [...records.keys()], className)) {
+        return NextResponse.json(
+          { message: 'Daftar santri di kelas sudah berubah. Muat ulang halaman sebelum menyimpan.' },
+          { status: 409 },
+        );
+      }
 
-    if (!className || !Array.isArray(records)) {
-      return NextResponse.json({ message: 'Data tidak lengkap' }, { status: 400 });
-    }
+      for (const [studentId, fields] of records) {
+        const data = { className, note: classRecordText(fields.note, '') };
+        await tx.homeroomNote.upsert({
+          where: { studentId },
+          update: data,
+          create: { studentId, ...data },
+        });
+      }
 
-    // Menggunakan transaction agar lebih efisien (satu request ke DB)
-    const transaction = records.map((item: any) =>
-      prisma.homeroomNote.upsert({
-        where: { studentId: Number(item.studentId) },
-        update: {
-          note: item.note || '',
-        },
-        create: {
-          studentId: Number(item.studentId),
-          className,
-          note: item.note || '',
-        },
-      })
-    );
-
-    await prisma.$transaction(transaction);
-
-    return NextResponse.json({ message: 'Catatan wali kelas berhasil disimpan!' }, { status: 200 });
+      return NextResponse.json({ message: 'Catatan wali kelas berhasil disimpan!' });
+    });
   } catch (error) {
     console.error('Error saving homeroom notes:', error);
     return NextResponse.json({ message: 'Gagal menyimpan catatan' }, { status: 500 });

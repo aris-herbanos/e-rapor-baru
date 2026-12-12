@@ -1,61 +1,63 @@
 import { NextResponse } from 'next/server';
-import prisma from '@/lib/prisma'; // Menggunakan instance prisma terpusat
+import prisma from '@/lib/prisma';
+import { requireAuth } from '@/lib/auth';
+import { classRecordText, parseClassRecords, studentsStillInClass } from '@/lib/student-class-records';
 
-// GET: Ambil data kepribadian berdasarkan kelas
 export async function GET(request: Request) {
+  const auth = await requireAuth();
+  if (!auth.authorized) return NextResponse.json({ message: auth.message }, { status: auth.status });
+
+  const className = new URL(request.url).searchParams.get('className')?.trim();
+  if (!className) return NextResponse.json({ message: 'Kelas wajib diisi' }, { status: 400 });
+
   try {
-    const { searchParams } = new URL(request.url);
-    const className = searchParams.get('className');
-
-    if (!className) {
-      return NextResponse.json({ message: 'Kelas wajib diisi' }, { status: 400 });
-    }
-
     const personalities = await prisma.personality.findMany({
-      where: { className },
+      where: { student: { class_name: className } },
     });
-
-    return NextResponse.json(personalities, { status: 200 });
+    return NextResponse.json(personalities, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Error fetching personalities:', error);
     return NextResponse.json({ message: 'Gagal memuat data kepribadian' }, { status: 500 });
   }
 }
 
-// POST: Simpan / Update kepribadian massal
 export async function POST(request: Request) {
+  const auth = await requireAuth();
+  if (!auth.authorized) return NextResponse.json({ message: auth.message }, { status: auth.status });
+
+  const payload = parseClassRecords(await request.json().catch(() => null));
+  if (!payload) {
+    return NextResponse.json({ message: 'Kelas atau daftar santri tidak valid.' }, { status: 400 });
+  }
+
+  const { className, records } = payload;
   try {
-    const { className, records } = await request.json();
-    // records berupa array: [{ studentId, suluk, muwadhotah, nadzofah, indhiplat }]
+    return await prisma.$transaction(async (tx) => {
+      if (!await studentsStillInClass(tx, [...records.keys()], className)) {
+        return NextResponse.json(
+          { message: 'Daftar santri di kelas sudah berubah. Muat ulang halaman sebelum menyimpan.' },
+          { status: 409 },
+        );
+      }
 
-    if (!className || !Array.isArray(records)) {
-      return NextResponse.json({ message: 'Data tidak lengkap' }, { status: 400 });
-    }
-
-    // Menggunakan transaction untuk performa tinggi pada operasi massal
-    const transaction = records.map((item: any) =>
-      prisma.personality.upsert({
-        where: { studentId: Number(item.studentId) },
-        update: {
-          suluk: item.suluk || '-',
-          muwadhotah: item.muwadhotah || '-',
-          nadzofah: item.nadzofah || '-',
-          indhiplat: item.indhiplat || '-',
-        },
-        create: {
-          studentId: Number(item.studentId),
+      for (const [studentId, fields] of records) {
+        const data = {
           className,
-          suluk: item.suluk || '-',
-          muwadhotah: item.muwadhotah || '-',
-          nadzofah: item.nadzofah || '-',
-          indhiplat: item.indhiplat || '-',
-        },
-      })
-    );
+          suluk: classRecordText(fields.suluk, '-'),
+          muwadhotah: classRecordText(fields.muwadhotah, '-'),
+          nadzofah: classRecordText(fields.nadzofah, '-'),
+          indhiplat: classRecordText(fields.indhiplat, '-'),
+        };
 
-    await prisma.$transaction(transaction);
+        await tx.personality.upsert({
+          where: { studentId },
+          update: data,
+          create: { studentId, ...data },
+        });
+      }
 
-    return NextResponse.json({ message: 'Kepribadian santri berhasil disimpan!' }, { status: 200 });
+      return NextResponse.json({ message: 'Kepribadian santri berhasil disimpan!' });
+    });
   } catch (error) {
     console.error('Error saving personality:', error);
     return NextResponse.json({ message: 'Gagal menyimpan kepribadian' }, { status: 500 });
