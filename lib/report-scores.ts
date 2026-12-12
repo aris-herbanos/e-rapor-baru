@@ -63,18 +63,23 @@ export function buildReportScores(assessments: Assessment[]): ReportScore[] {
       const sts = exams.get(`STS_${type}`) ?? exams.get('STS');
       const sas = exams.get(`SAS_${type}`) ?? exams.get('SAS');
 
-      if (tpScores.length === 0 && sts === undefined && sas === undefined) continue;
+      let finalScore: number;
 
-      const averageTP = tpScores.length > 0
-        ? tpScores.reduce((total, score) => total + score, 0) / tpScores.length
-        : 0;
+      if (tpScores.length > 0) {
+        const averageTP = tpScores.reduce((total, score) => total + score, 0) / tpScores.length;
+        finalScore = (2 * averageTP + (sts ?? averageTP) + (sas ?? averageTP)) / 4;
+      } else {
+        const examScores = [sts, sas].filter((score): score is number => score !== undefined);
+        if (examScores.length === 0) continue;
+        finalScore = examScores.reduce((total, score) => total + score, 0) / examScores.length;
+      }
 
       records.push({
         subjectId: subject.id,
         subjectName: subject.name,
         subjectLevel: subject.level,
         type,
-        score: Math.round((2 * averageTP + (sts ?? averageTP) + (sas ?? averageTP)) / 4),
+        score: Math.round(finalScore),
       });
     }
   }

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { requireAuth } from '@/lib/auth';
 import { buildReportScores } from '@/lib/report-scores';
+import { getAssessmentSubject } from '@/lib/assessment-subject';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -23,6 +25,11 @@ const DEFAULT_SETTINGS = {
 export async function GET(
   request: Request
 ) {
+  const auth = await requireAuth();
+  if (!auth.authorized) {
+    return NextResponse.json({ message: auth.message }, { status: auth.status });
+  }
+
   try {
     /* =====================================================
        AMBIL PARAMETER STUDENT ID
@@ -277,6 +284,10 @@ export async function GET(
       settings,
 
       scoreRecords,
+
+      unlinkedAssessmentCount: student.assessments.filter(
+        (assessment) => !getAssessmentSubject(assessment)
+      ).length,
 
       personality,
 
