@@ -28,24 +28,25 @@ function jsonError(message: string, status: number) {
 }
 
 export async function GET() {
+  let stage = 'daftar';
   const auth = await requireAdmin();
   if (!auth.authorized) return jsonError(auth.message, auth.status);
 
   try {
-    const [assignments, academicYear] = await Promise.all([
-      prisma.assignment.findMany({ orderBy: { id: 'desc' } }),
-      activeAcademicYear(prisma),
-    ]);
+    const assignments = await prisma.assignment.findMany({ orderBy: { id: 'desc' } });
+    stage = 'tahun ajaran';
+    const academicYear = await activeAcademicYear(prisma);
+    stage = 'data pengajar';
 
-    const [teachers, subjects] = assignments.length > 0 ? await Promise.all([
-      prisma.teacher.findMany({
-        where: { id: { in: [...new Set(assignments.map(item => item.teacherId))] } },
-        select: assignmentInclude.teacher.select,
-      }),
-      prisma.subject.findMany({
-        where: { id: { in: [...new Set(assignments.map(item => item.subjectId))] } },
-      }),
-    ]) : [[], []];
+    const teachers = assignments.length > 0 ? await prisma.teacher.findMany({
+      where: { id: { in: [...new Set(assignments.map(item => item.teacherId))] } },
+      select: assignmentInclude.teacher.select,
+    }) : [];
+    stage = 'data mapel';
+    const subjects = assignments.length > 0 ? await prisma.subject.findMany({
+      where: { id: { in: [...new Set(assignments.map(item => item.subjectId))] } },
+      select: { id: true, name: true, level: true },
+    }) : [];
     const teacherById = new Map(teachers.map(item => [item.id, item]));
     const subjectById = new Map(subjects.map(item => [item.id, item]));
     const data = assignments.map(item => ({
@@ -58,7 +59,7 @@ export async function GET() {
   } catch (error) {
     console.error('GET ASSIGNMENTS ERROR:', error);
     const code = error instanceof Prisma.PrismaClientKnownRequestError ? error.code : 'UNEXPECTED';
-    return jsonError(`Gagal memuat data penugasan (${code}).`, 500);
+    return jsonError(`Gagal memuat penugasan pada bagian ${stage} (${code}).`, 500);
   }
 }
 
