@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { buildReportScores } from '@/lib/report-scores';
 import { getAssessmentSubject } from '@/lib/assessment-subject';
+import { latestAttendanceByDay, reportAttendanceRange } from '@/lib/attendance';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -103,8 +104,6 @@ export async function GET(
             personality: true,
 
             homeroomNote: true,
-
-            attendances: true,
           },
         }),
 
@@ -150,46 +149,8 @@ export async function GET(
         DEFAULT_SETTINGS.principalName,
     };
 
-    /* =====================================================
-1. REKAP KEHADIRAN
-    ===================================================== */
-
-    let sakit = 0;
-    let izin = 0;
-    let alpa = 0;
-
-    if (
-      Array.isArray(student.attendances)
-    ) {
-      student.attendances.forEach(
-        (attendance) => {
-          const status = String(
-            attendance.status || ''
-          )
-            .trim()
-            .toUpperCase();
-
-          switch (status) {
-            case 'SAKIT':
-              sakit++;
-              break;
-
-            case 'IZIN':
-              izin++;
-              break;
-
-            case 'ALPA':
-              alpa++;
-              break;
-
-            default:
-              break;
-          }
-        }
-      );
-    }
-
-    const [classroom, totalStudents] = await Promise.all([
+    const range = reportAttendanceRange(settings.academicYear, settings.semester);
+    const [classroom, totalStudents, attendanceRows] = await Promise.all([
       prisma.classRoom.findUnique({
         where: { name: student.class_name },
         select: { level: true, homeroomTeacher: { select: { fullname: true } } },
@@ -198,7 +159,18 @@ export async function GET(
         console.warn('[REPORT_TOTAL_STUDENTS]', error);
         return 1;
       }),
+      prisma.attendance.findMany({
+        where: { studentId, ...(range && { date: range }) },
+        orderBy: [{ date: 'desc' }, { id: 'desc' }],
+      }),
     ]);
+
+    const attendances = latestAttendanceByDay(attendanceRows);
+    const attendance = { sakit: 0, izin: 0, alpa: 0 };
+    for (const record of attendances) {
+      const status = record.status.trim().toLowerCase();
+      if (status === 'sakit' || status === 'izin' || status === 'alpa') attendance[status]++;
+    }
 
     const scoreRecords = buildReportScores(student.assessments);
 
@@ -266,6 +238,8 @@ export async function GET(
     const reportData = {
       ...student,
 
+      attendances,
+
       classLevel: classroom?.level ?? null,
       homeroomTeacherName: classroom?.homeroomTeacher?.fullname ?? null,
 
@@ -294,10 +268,10 @@ export async function GET(
       homeroomNote:
         student.homeroomNote?.note || '',
 
-      attendance: {
-        sakit,
-        izin,
-        alpa,
+      attendance,
+      attendancePeriod: range && {
+        start: range.gte.toISOString().slice(0, 10),
+        end: new Date(range.lt.getTime() - 1).toISOString().slice(0, 10),
       },
 
       averageScore,

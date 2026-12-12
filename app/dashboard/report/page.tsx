@@ -54,6 +54,7 @@ type ReportData = Student & {
   homeroomNote?: string | null;
   homeroomTeacherName?: string | null;
   attendance?: Attendance | null;
+  attendancePeriod?: { start: string; end: string } | null;
   averageScore?: number | null;
   unlinkedAssessmentCount?: number;
   totalStudents?: number | null;
@@ -945,6 +946,11 @@ export default function ReportPage() {
                     <tr className="bg-[#f1f6f3] text-center font-bold text-slate-700">
                       <th className="border border-slate-300 py-1.5">
                         Ketidakhadiran / الغياب
+                        {reportData.attendancePeriod && (
+                          <div className="text-[8px] font-normal text-slate-600">
+                            {reportData.attendancePeriod.start} – {reportData.attendancePeriod.end}
+                          </div>
+                        )}
                       </th>
                       <th className="w-[22%] border border-slate-300 py-1.5">
                         Jumlah
