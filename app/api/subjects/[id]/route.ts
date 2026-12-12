@@ -1,11 +1,18 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { requireAdmin } from '@/lib/auth';
+import { Prisma } from '@/generated/prisma/client';
 
 // PUT: Update Mata Pelajaran
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAdmin();
+  if (!auth.authorized) {
+    return NextResponse.json({ message: auth.message }, { status: auth.status });
+  }
+
   try {
     const resolvedParams = await params;
     const id = parseInt(resolvedParams.id);
@@ -35,6 +42,11 @@ export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAdmin();
+  if (!auth.authorized) {
+    return NextResponse.json({ message: auth.message }, { status: auth.status });
+  }
+
   try {
     const resolvedParams = await params;
     const id = parseInt(resolvedParams.id);
@@ -45,6 +57,10 @@ export async function DELETE(
 
     return NextResponse.json({ message: 'Mata pelajaran berhasil dihapus' }, { status: 200 });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      return NextResponse.json({ message: 'Mapel yang masih dipakai oleh asesmen tidak dapat dihapus.' }, { status: 409 });
+    }
+
     console.error('Error deleting subject:', error);
     return NextResponse.json({ message: 'Gagal menghapus mata pelajaran' }, { status: 500 });
   }

@@ -94,8 +94,8 @@ model Assessment {
   type      String
 
   student Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  subject Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
-  tp      TP?      @relation(fields: [tpId], references: [id], onDelete: Cascade)
+  subject Subject? @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  tp      TP?      @relation(fields: [tpId], references: [id], onDelete: Restrict)
 
   @@unique([studentId, tpId, type])
   @@index([studentId])
