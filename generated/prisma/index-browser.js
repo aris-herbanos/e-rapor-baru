@@ -198,7 +198,8 @@ exports.Prisma.ClassRoomScalarFieldEnum = {
   name: 'name',
   level: 'level',
   grade: 'grade',
-  status: 'status'
+  status: 'status',
+  homeroomTeacherId: 'homeroomTeacherId'
 };
 
 exports.Prisma.AssignmentScalarFieldEnum = {

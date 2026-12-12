@@ -52,6 +52,7 @@ type ReportData = Student & {
   scoreRecords?: ReportScore[];
   personality?: PersonalityRecord[];
   homeroomNote?: string | null;
+  homeroomTeacherName?: string | null;
   attendance?: Attendance | null;
   averageScore?: number | null;
   totalStudents?: number | null;
@@ -993,8 +994,8 @@ export default function ReportPage() {
                   <p>Jayapura, {formattedPrintDate}</p>
                   <p className="font-bold">Wali Kelas</p>
                   <div className="h-12"></div>
-                  <p className="border-b border-slate-400 pb-0.5 font-semibold">
-                    {reportData.class_name ? `Kelas ${reportData.class_name}` : '.........................................'}
+                  <p className="min-h-4 border-b border-slate-400 pb-0.5 font-semibold">
+                    {reportData.homeroomTeacherName}
                   </p>
                 </div>
 

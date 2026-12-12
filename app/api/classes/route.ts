@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { Prisma } from '@/generated/prisma/client';
 import jwt from 'jsonwebtoken';
 
 /* ============================================================
@@ -184,6 +185,7 @@ export async function GET(
   try {
     const classes =
       await prisma.classRoom.findMany({
+        include: { homeroomTeacher: { select: { fullname: true } } },
         orderBy: [
           {
             level: 'asc',
@@ -256,6 +258,17 @@ export async function POST(
     const grade = Number(
       body.grade
     );
+
+    const homeroomTeacherId: unknown = body.homeroomTeacherId ?? null;
+
+    if (homeroomTeacherId !== null && (
+      typeof homeroomTeacherId !== 'number' ||
+      !Number.isInteger(homeroomTeacherId) ||
+      homeroomTeacherId < 1 ||
+      homeroomTeacherId > 2_147_483_647
+    )) {
+      return NextResponse.json({ message: 'Pilihan wali kelas tidak valid.' }, { status: 400 });
+    }
 
     if (!name) {
       return NextResponse.json(
@@ -356,6 +369,7 @@ export async function POST(
           name,
           level,
           grade,
+          homeroomTeacherId,
         },
       });
 
@@ -370,15 +384,17 @@ export async function POST(
         status: 201,
       }
     );
-  } catch (error: any) {
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      return NextResponse.json({ message: 'Guru wali kelas tidak ditemukan.' }, { status: 404 });
+    }
+
     console.error(
       'POST /api/classes ERROR:',
       error
     );
 
-    if (
-      error?.code === 'P2002'
-    ) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       return NextResponse.json(
         {
           success: false,

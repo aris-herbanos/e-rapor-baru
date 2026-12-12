@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { requireAdmin } from '@/lib/auth';
+import { Prisma } from '@/generated/prisma/client';
 
 /* ============================================================
    TYPE PARAMS
@@ -93,6 +95,11 @@ export async function PUT(
   request: Request,
   context: RouteContext
 ) {
+  const auth = await requireAdmin();
+  if (!auth.authorized) {
+    return NextResponse.json({ message: auth.message }, { status: auth.status });
+  }
+
   try {
     const classId = await getClassId(context);
 
@@ -139,6 +146,16 @@ export async function PUT(
       .toUpperCase();
 
     const grade = Number(body.grade);
+    const homeroomTeacherId: unknown = body.homeroomTeacherId;
+
+    if (homeroomTeacherId != null && (
+      typeof homeroomTeacherId !== 'number' ||
+      !Number.isInteger(homeroomTeacherId) ||
+      homeroomTeacherId < 1 ||
+      homeroomTeacherId > 2_147_483_647
+    )) {
+      return NextResponse.json({ message: 'Pilihan wali kelas tidak valid.' }, { status: 400 });
+    }
 
     /* --------------------------------------------------------
        VALIDASI
@@ -239,6 +256,7 @@ export async function PUT(
         name,
         level,
         grade,
+        ...(homeroomTeacherId !== undefined && { homeroomTeacherId }),
       },
     });
 
@@ -252,6 +270,10 @@ export async function PUT(
       }
     );
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      return NextResponse.json({ message: 'Guru wali kelas tidak ditemukan.' }, { status: 404 });
+    }
+
     console.error('PUT /api/classes/[id] ERROR:', error);
 
     return NextResponse.json(

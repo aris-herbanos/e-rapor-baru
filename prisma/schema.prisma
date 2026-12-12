@@ -18,7 +18,8 @@ model Teacher {
   role            String  @default("TEACHER")
   status          String  @default("Aktif")
 
-  assignments Assignment[]
+  assignments     Assignment[]
+  homeroomClasses ClassRoom[]
 }
 
 model Subject {
@@ -137,12 +138,16 @@ model Attendance {
 }
 
 model ClassRoom {
-  id     Int    @id @default(autoincrement())
-  name   String @unique
-  level  String
-  grade  Int
-  status String @default("Aktif")
+  id                Int    @id @default(autoincrement())
+  name              String @unique
+  level             String
+  grade             Int
+  status            String @default("Aktif")
+  homeroomTeacherId Int?
 
+  homeroomTeacher Teacher? @relation(fields: [homeroomTeacherId], references: [id], onDelete: SetNull)
+
+  @@index([homeroomTeacherId])
   @@index([level])
   @@index([grade])
   @@index([status])

@@ -2078,10 +2078,12 @@ export namespace Prisma {
 
   export type TeacherCountOutputType = {
     assignments: number
+    homeroomClasses: number
   }
 
   export type TeacherCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     assignments?: boolean | TeacherCountOutputTypeCountAssignmentsArgs
+    homeroomClasses?: boolean | TeacherCountOutputTypeCountHomeroomClassesArgs
   }
 
   // Custom InputTypes
@@ -2100,6 +2102,13 @@ export namespace Prisma {
    */
   export type TeacherCountOutputTypeCountAssignmentsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: AssignmentWhereInput
+  }
+
+  /**
+   * TeacherCountOutputType without action
+   */
+  export type TeacherCountOutputTypeCountHomeroomClassesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ClassRoomWhereInput
   }
 
 
@@ -2507,6 +2516,7 @@ export namespace Prisma {
     role?: boolean
     status?: boolean
     assignments?: boolean | Teacher$assignmentsArgs<ExtArgs>
+    homeroomClasses?: boolean | Teacher$homeroomClassesArgs<ExtArgs>
     _count?: boolean | TeacherCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["teacher"]>
 
@@ -2549,6 +2559,7 @@ export namespace Prisma {
   export type TeacherOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "identity_number" | "password" | "fullname" | "birth_date" | "education" | "address" | "role" | "status", ExtArgs["result"]["teacher"]>
   export type TeacherInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     assignments?: boolean | Teacher$assignmentsArgs<ExtArgs>
+    homeroomClasses?: boolean | Teacher$homeroomClassesArgs<ExtArgs>
     _count?: boolean | TeacherCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type TeacherIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
@@ -2558,6 +2569,7 @@ export namespace Prisma {
     name: "Teacher"
     objects: {
       assignments: Prisma.$AssignmentPayload<ExtArgs>[]
+      homeroomClasses: Prisma.$ClassRoomPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: number
@@ -2964,6 +2976,7 @@ export namespace Prisma {
   export interface Prisma__TeacherClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
     readonly [Symbol.toStringTag]: "PrismaPromise"
     assignments<T extends Teacher$assignmentsArgs<ExtArgs> = {}>(args?: Subset<T, Teacher$assignmentsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AssignmentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    homeroomClasses<T extends Teacher$homeroomClassesArgs<ExtArgs> = {}>(args?: Subset<T, Teacher$homeroomClassesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ClassRoomPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -3416,6 +3429,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: AssignmentScalarFieldEnum | AssignmentScalarFieldEnum[]
+  }
+
+  /**
+   * Teacher.homeroomClasses
+   */
+  export type Teacher$homeroomClassesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ClassRoom
+     */
+    select?: ClassRoomSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ClassRoom
+     */
+    omit?: ClassRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClassRoomInclude<ExtArgs> | null
+    where?: ClassRoomWhereInput
+    orderBy?: ClassRoomOrderByWithRelationInput | ClassRoomOrderByWithRelationInput[]
+    cursor?: ClassRoomWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ClassRoomScalarFieldEnum | ClassRoomScalarFieldEnum[]
   }
 
   /**
@@ -11564,11 +11601,13 @@ export namespace Prisma {
   export type ClassRoomAvgAggregateOutputType = {
     id: number | null
     grade: number | null
+    homeroomTeacherId: number | null
   }
 
   export type ClassRoomSumAggregateOutputType = {
     id: number | null
     grade: number | null
+    homeroomTeacherId: number | null
   }
 
   export type ClassRoomMinAggregateOutputType = {
@@ -11577,6 +11616,7 @@ export namespace Prisma {
     level: string | null
     grade: number | null
     status: string | null
+    homeroomTeacherId: number | null
   }
 
   export type ClassRoomMaxAggregateOutputType = {
@@ -11585,6 +11625,7 @@ export namespace Prisma {
     level: string | null
     grade: number | null
     status: string | null
+    homeroomTeacherId: number | null
   }
 
   export type ClassRoomCountAggregateOutputType = {
@@ -11593,6 +11634,7 @@ export namespace Prisma {
     level: number
     grade: number
     status: number
+    homeroomTeacherId: number
     _all: number
   }
 
@@ -11600,11 +11642,13 @@ export namespace Prisma {
   export type ClassRoomAvgAggregateInputType = {
     id?: true
     grade?: true
+    homeroomTeacherId?: true
   }
 
   export type ClassRoomSumAggregateInputType = {
     id?: true
     grade?: true
+    homeroomTeacherId?: true
   }
 
   export type ClassRoomMinAggregateInputType = {
@@ -11613,6 +11657,7 @@ export namespace Prisma {
     level?: true
     grade?: true
     status?: true
+    homeroomTeacherId?: true
   }
 
   export type ClassRoomMaxAggregateInputType = {
@@ -11621,6 +11666,7 @@ export namespace Prisma {
     level?: true
     grade?: true
     status?: true
+    homeroomTeacherId?: true
   }
 
   export type ClassRoomCountAggregateInputType = {
@@ -11629,6 +11675,7 @@ export namespace Prisma {
     level?: true
     grade?: true
     status?: true
+    homeroomTeacherId?: true
     _all?: true
   }
 
@@ -11724,6 +11771,7 @@ export namespace Prisma {
     level: string
     grade: number
     status: string
+    homeroomTeacherId: number | null
     _count: ClassRoomCountAggregateOutputType | null
     _avg: ClassRoomAvgAggregateOutputType | null
     _sum: ClassRoomSumAggregateOutputType | null
@@ -11751,6 +11799,8 @@ export namespace Prisma {
     level?: boolean
     grade?: boolean
     status?: boolean
+    homeroomTeacherId?: boolean
+    homeroomTeacher?: boolean | ClassRoom$homeroomTeacherArgs<ExtArgs>
   }, ExtArgs["result"]["classRoom"]>
 
   export type ClassRoomSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -11759,6 +11809,8 @@ export namespace Prisma {
     level?: boolean
     grade?: boolean
     status?: boolean
+    homeroomTeacherId?: boolean
+    homeroomTeacher?: boolean | ClassRoom$homeroomTeacherArgs<ExtArgs>
   }, ExtArgs["result"]["classRoom"]>
 
   export type ClassRoomSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -11767,6 +11819,8 @@ export namespace Prisma {
     level?: boolean
     grade?: boolean
     status?: boolean
+    homeroomTeacherId?: boolean
+    homeroomTeacher?: boolean | ClassRoom$homeroomTeacherArgs<ExtArgs>
   }, ExtArgs["result"]["classRoom"]>
 
   export type ClassRoomSelectScalar = {
@@ -11775,19 +11829,32 @@ export namespace Prisma {
     level?: boolean
     grade?: boolean
     status?: boolean
+    homeroomTeacherId?: boolean
   }
 
-  export type ClassRoomOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "level" | "grade" | "status", ExtArgs["result"]["classRoom"]>
+  export type ClassRoomOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "level" | "grade" | "status" | "homeroomTeacherId", ExtArgs["result"]["classRoom"]>
+  export type ClassRoomInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    homeroomTeacher?: boolean | ClassRoom$homeroomTeacherArgs<ExtArgs>
+  }
+  export type ClassRoomIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    homeroomTeacher?: boolean | ClassRoom$homeroomTeacherArgs<ExtArgs>
+  }
+  export type ClassRoomIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    homeroomTeacher?: boolean | ClassRoom$homeroomTeacherArgs<ExtArgs>
+  }
 
   export type $ClassRoomPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     name: "ClassRoom"
-    objects: {}
+    objects: {
+      homeroomTeacher: Prisma.$TeacherPayload<ExtArgs> | null
+    }
     scalars: $Extensions.GetPayloadResult<{
       id: number
       name: string
       level: string
       grade: number
       status: string
+      homeroomTeacherId: number | null
     }, ExtArgs["result"]["classRoom"]>
     composites: {}
   }
@@ -12182,6 +12249,7 @@ export namespace Prisma {
    */
   export interface Prisma__ClassRoomClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
     readonly [Symbol.toStringTag]: "PrismaPromise"
+    homeroomTeacher<T extends ClassRoom$homeroomTeacherArgs<ExtArgs> = {}>(args?: Subset<T, ClassRoom$homeroomTeacherArgs<ExtArgs>>): Prisma__TeacherClient<$Result.GetResult<Prisma.$TeacherPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -12216,6 +12284,7 @@ export namespace Prisma {
     readonly level: FieldRef<"ClassRoom", 'String'>
     readonly grade: FieldRef<"ClassRoom", 'Int'>
     readonly status: FieldRef<"ClassRoom", 'String'>
+    readonly homeroomTeacherId: FieldRef<"ClassRoom", 'Int'>
   }
     
 
@@ -12232,6 +12301,10 @@ export namespace Prisma {
      * Omit specific fields from the ClassRoom
      */
     omit?: ClassRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClassRoomInclude<ExtArgs> | null
     /**
      * Filter, which ClassRoom to fetch.
      */
@@ -12251,6 +12324,10 @@ export namespace Prisma {
      */
     omit?: ClassRoomOmit<ExtArgs> | null
     /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClassRoomInclude<ExtArgs> | null
+    /**
      * Filter, which ClassRoom to fetch.
      */
     where: ClassRoomWhereUniqueInput
@@ -12268,6 +12345,10 @@ export namespace Prisma {
      * Omit specific fields from the ClassRoom
      */
     omit?: ClassRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClassRoomInclude<ExtArgs> | null
     /**
      * Filter, which ClassRoom to fetch.
      */
@@ -12317,6 +12398,10 @@ export namespace Prisma {
      */
     omit?: ClassRoomOmit<ExtArgs> | null
     /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClassRoomInclude<ExtArgs> | null
+    /**
      * Filter, which ClassRoom to fetch.
      */
     where?: ClassRoomWhereInput
@@ -12364,6 +12449,10 @@ export namespace Prisma {
      * Omit specific fields from the ClassRoom
      */
     omit?: ClassRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClassRoomInclude<ExtArgs> | null
     /**
      * Filter, which ClassRooms to fetch.
      */
@@ -12413,6 +12502,10 @@ export namespace Prisma {
      */
     omit?: ClassRoomOmit<ExtArgs> | null
     /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClassRoomInclude<ExtArgs> | null
+    /**
      * The data needed to create a ClassRoom.
      */
     data: XOR<ClassRoomCreateInput, ClassRoomUncheckedCreateInput>
@@ -12446,6 +12539,10 @@ export namespace Prisma {
      */
     data: ClassRoomCreateManyInput | ClassRoomCreateManyInput[]
     skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClassRoomIncludeCreateManyAndReturn<ExtArgs> | null
   }
 
   /**
@@ -12460,6 +12557,10 @@ export namespace Prisma {
      * Omit specific fields from the ClassRoom
      */
     omit?: ClassRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClassRoomInclude<ExtArgs> | null
     /**
      * The data needed to update a ClassRoom.
      */
@@ -12512,6 +12613,10 @@ export namespace Prisma {
      * Limit how many ClassRooms to update.
      */
     limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClassRoomIncludeUpdateManyAndReturn<ExtArgs> | null
   }
 
   /**
@@ -12526,6 +12631,10 @@ export namespace Prisma {
      * Omit specific fields from the ClassRoom
      */
     omit?: ClassRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClassRoomInclude<ExtArgs> | null
     /**
      * The filter to search for the ClassRoom to update in case it exists.
      */
@@ -12553,6 +12662,10 @@ export namespace Prisma {
      */
     omit?: ClassRoomOmit<ExtArgs> | null
     /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClassRoomInclude<ExtArgs> | null
+    /**
      * Filter which ClassRoom to delete.
      */
     where: ClassRoomWhereUniqueInput
@@ -12573,6 +12686,25 @@ export namespace Prisma {
   }
 
   /**
+   * ClassRoom.homeroomTeacher
+   */
+  export type ClassRoom$homeroomTeacherArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Teacher
+     */
+    select?: TeacherSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the Teacher
+     */
+    omit?: TeacherOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: TeacherInclude<ExtArgs> | null
+    where?: TeacherWhereInput
+  }
+
+  /**
    * ClassRoom without action
    */
   export type ClassRoomDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -12584,6 +12716,10 @@ export namespace Prisma {
      * Omit specific fields from the ClassRoom
      */
     omit?: ClassRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClassRoomInclude<ExtArgs> | null
   }
 
 
@@ -18231,7 +18367,8 @@ export namespace Prisma {
     name: 'name',
     level: 'level',
     grade: 'grade',
-    status: 'status'
+    status: 'status',
+    homeroomTeacherId: 'homeroomTeacherId'
   };
 
   export type ClassRoomScalarFieldEnum = (typeof ClassRoomScalarFieldEnum)[keyof typeof ClassRoomScalarFieldEnum]
@@ -18400,6 +18537,7 @@ export namespace Prisma {
     role?: StringFilter<"Teacher"> | string
     status?: StringFilter<"Teacher"> | string
     assignments?: AssignmentListRelationFilter
+    homeroomClasses?: ClassRoomListRelationFilter
   }
 
   export type TeacherOrderByWithRelationInput = {
@@ -18413,6 +18551,7 @@ export namespace Prisma {
     role?: SortOrder
     status?: SortOrder
     assignments?: AssignmentOrderByRelationAggregateInput
+    homeroomClasses?: ClassRoomOrderByRelationAggregateInput
   }
 
   export type TeacherWhereUniqueInput = Prisma.AtLeast<{
@@ -18429,6 +18568,7 @@ export namespace Prisma {
     role?: StringFilter<"Teacher"> | string
     status?: StringFilter<"Teacher"> | string
     assignments?: AssignmentListRelationFilter
+    homeroomClasses?: ClassRoomListRelationFilter
   }, "id" | "identity_number">
 
   export type TeacherOrderByWithAggregationInput = {
@@ -18932,6 +19072,8 @@ export namespace Prisma {
     level?: StringFilter<"ClassRoom"> | string
     grade?: IntFilter<"ClassRoom"> | number
     status?: StringFilter<"ClassRoom"> | string
+    homeroomTeacherId?: IntNullableFilter<"ClassRoom"> | number | null
+    homeroomTeacher?: XOR<TeacherNullableScalarRelationFilter, TeacherWhereInput> | null
   }
 
   export type ClassRoomOrderByWithRelationInput = {
@@ -18940,6 +19082,8 @@ export namespace Prisma {
     level?: SortOrder
     grade?: SortOrder
     status?: SortOrder
+    homeroomTeacherId?: SortOrderInput | SortOrder
+    homeroomTeacher?: TeacherOrderByWithRelationInput
   }
 
   export type ClassRoomWhereUniqueInput = Prisma.AtLeast<{
@@ -18951,6 +19095,8 @@ export namespace Prisma {
     level?: StringFilter<"ClassRoom"> | string
     grade?: IntFilter<"ClassRoom"> | number
     status?: StringFilter<"ClassRoom"> | string
+    homeroomTeacherId?: IntNullableFilter<"ClassRoom"> | number | null
+    homeroomTeacher?: XOR<TeacherNullableScalarRelationFilter, TeacherWhereInput> | null
   }, "id" | "name">
 
   export type ClassRoomOrderByWithAggregationInput = {
@@ -18959,6 +19105,7 @@ export namespace Prisma {
     level?: SortOrder
     grade?: SortOrder
     status?: SortOrder
+    homeroomTeacherId?: SortOrderInput | SortOrder
     _count?: ClassRoomCountOrderByAggregateInput
     _avg?: ClassRoomAvgOrderByAggregateInput
     _max?: ClassRoomMaxOrderByAggregateInput
@@ -18975,6 +19122,7 @@ export namespace Prisma {
     level?: StringWithAggregatesFilter<"ClassRoom"> | string
     grade?: IntWithAggregatesFilter<"ClassRoom"> | number
     status?: StringWithAggregatesFilter<"ClassRoom"> | string
+    homeroomTeacherId?: IntNullableWithAggregatesFilter<"ClassRoom"> | number | null
   }
 
   export type AssignmentWhereInput = {
@@ -19304,6 +19452,7 @@ export namespace Prisma {
     role?: string
     status?: string
     assignments?: AssignmentCreateNestedManyWithoutTeacherInput
+    homeroomClasses?: ClassRoomCreateNestedManyWithoutHomeroomTeacherInput
   }
 
   export type TeacherUncheckedCreateInput = {
@@ -19317,6 +19466,7 @@ export namespace Prisma {
     role?: string
     status?: string
     assignments?: AssignmentUncheckedCreateNestedManyWithoutTeacherInput
+    homeroomClasses?: ClassRoomUncheckedCreateNestedManyWithoutHomeroomTeacherInput
   }
 
   export type TeacherUpdateInput = {
@@ -19329,6 +19479,7 @@ export namespace Prisma {
     role?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
     assignments?: AssignmentUpdateManyWithoutTeacherNestedInput
+    homeroomClasses?: ClassRoomUpdateManyWithoutHomeroomTeacherNestedInput
   }
 
   export type TeacherUncheckedUpdateInput = {
@@ -19342,6 +19493,7 @@ export namespace Prisma {
     role?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
     assignments?: AssignmentUncheckedUpdateManyWithoutTeacherNestedInput
+    homeroomClasses?: ClassRoomUncheckedUpdateManyWithoutHomeroomTeacherNestedInput
   }
 
   export type TeacherCreateManyInput = {
@@ -19381,7 +19533,7 @@ export namespace Prisma {
 
   export type SubjectCreateInput = {
     name: string
-    level?: string
+    level: string
     assignments?: AssignmentCreateNestedManyWithoutSubjectInput
     cps?: CPCreateNestedManyWithoutSubjectInput
     assessments?: AssessmentCreateNestedManyWithoutSubjectInput
@@ -19390,7 +19542,7 @@ export namespace Prisma {
   export type SubjectUncheckedCreateInput = {
     id?: number
     name: string
-    level?: string
+    level: string
     assignments?: AssignmentUncheckedCreateNestedManyWithoutSubjectInput
     cps?: CPUncheckedCreateNestedManyWithoutSubjectInput
     assessments?: AssessmentUncheckedCreateNestedManyWithoutSubjectInput
@@ -19416,7 +19568,7 @@ export namespace Prisma {
   export type SubjectCreateManyInput = {
     id?: number
     name: string
-    level?: string
+    level: string
   }
 
   export type SubjectUpdateManyMutationInput = {
@@ -19827,6 +19979,7 @@ export namespace Prisma {
     level: string
     grade: number
     status?: string
+    homeroomTeacher?: TeacherCreateNestedOneWithoutHomeroomClassesInput
   }
 
   export type ClassRoomUncheckedCreateInput = {
@@ -19835,6 +19988,7 @@ export namespace Prisma {
     level: string
     grade: number
     status?: string
+    homeroomTeacherId?: number | null
   }
 
   export type ClassRoomUpdateInput = {
@@ -19842,6 +19996,7 @@ export namespace Prisma {
     level?: StringFieldUpdateOperationsInput | string
     grade?: IntFieldUpdateOperationsInput | number
     status?: StringFieldUpdateOperationsInput | string
+    homeroomTeacher?: TeacherUpdateOneWithoutHomeroomClassesNestedInput
   }
 
   export type ClassRoomUncheckedUpdateInput = {
@@ -19850,6 +20005,7 @@ export namespace Prisma {
     level?: StringFieldUpdateOperationsInput | string
     grade?: IntFieldUpdateOperationsInput | number
     status?: StringFieldUpdateOperationsInput | string
+    homeroomTeacherId?: NullableIntFieldUpdateOperationsInput | number | null
   }
 
   export type ClassRoomCreateManyInput = {
@@ -19858,6 +20014,7 @@ export namespace Prisma {
     level: string
     grade: number
     status?: string
+    homeroomTeacherId?: number | null
   }
 
   export type ClassRoomUpdateManyMutationInput = {
@@ -19873,6 +20030,7 @@ export namespace Prisma {
     level?: StringFieldUpdateOperationsInput | string
     grade?: IntFieldUpdateOperationsInput | number
     status?: StringFieldUpdateOperationsInput | string
+    homeroomTeacherId?: NullableIntFieldUpdateOperationsInput | number | null
   }
 
   export type AssignmentCreateInput = {
@@ -20224,12 +20382,22 @@ export namespace Prisma {
     none?: AssignmentWhereInput
   }
 
+  export type ClassRoomListRelationFilter = {
+    every?: ClassRoomWhereInput
+    some?: ClassRoomWhereInput
+    none?: ClassRoomWhereInput
+  }
+
   export type SortOrderInput = {
     sort: SortOrder
     nulls?: NullsOrder
   }
 
   export type AssignmentOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type ClassRoomOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -20753,17 +20921,24 @@ export namespace Prisma {
     studentId?: SortOrder
   }
 
+  export type TeacherNullableScalarRelationFilter = {
+    is?: TeacherWhereInput | null
+    isNot?: TeacherWhereInput | null
+  }
+
   export type ClassRoomCountOrderByAggregateInput = {
     id?: SortOrder
     name?: SortOrder
     level?: SortOrder
     grade?: SortOrder
     status?: SortOrder
+    homeroomTeacherId?: SortOrder
   }
 
   export type ClassRoomAvgOrderByAggregateInput = {
     id?: SortOrder
     grade?: SortOrder
+    homeroomTeacherId?: SortOrder
   }
 
   export type ClassRoomMaxOrderByAggregateInput = {
@@ -20772,6 +20947,7 @@ export namespace Prisma {
     level?: SortOrder
     grade?: SortOrder
     status?: SortOrder
+    homeroomTeacherId?: SortOrder
   }
 
   export type ClassRoomMinOrderByAggregateInput = {
@@ -20780,11 +20956,13 @@ export namespace Prisma {
     level?: SortOrder
     grade?: SortOrder
     status?: SortOrder
+    homeroomTeacherId?: SortOrder
   }
 
   export type ClassRoomSumOrderByAggregateInput = {
     id?: SortOrder
     grade?: SortOrder
+    homeroomTeacherId?: SortOrder
   }
 
   export type TeacherScalarRelationFilter = {
@@ -20999,11 +21177,25 @@ export namespace Prisma {
     connect?: AssignmentWhereUniqueInput | AssignmentWhereUniqueInput[]
   }
 
+  export type ClassRoomCreateNestedManyWithoutHomeroomTeacherInput = {
+    create?: XOR<ClassRoomCreateWithoutHomeroomTeacherInput, ClassRoomUncheckedCreateWithoutHomeroomTeacherInput> | ClassRoomCreateWithoutHomeroomTeacherInput[] | ClassRoomUncheckedCreateWithoutHomeroomTeacherInput[]
+    connectOrCreate?: ClassRoomCreateOrConnectWithoutHomeroomTeacherInput | ClassRoomCreateOrConnectWithoutHomeroomTeacherInput[]
+    createMany?: ClassRoomCreateManyHomeroomTeacherInputEnvelope
+    connect?: ClassRoomWhereUniqueInput | ClassRoomWhereUniqueInput[]
+  }
+
   export type AssignmentUncheckedCreateNestedManyWithoutTeacherInput = {
     create?: XOR<AssignmentCreateWithoutTeacherInput, AssignmentUncheckedCreateWithoutTeacherInput> | AssignmentCreateWithoutTeacherInput[] | AssignmentUncheckedCreateWithoutTeacherInput[]
     connectOrCreate?: AssignmentCreateOrConnectWithoutTeacherInput | AssignmentCreateOrConnectWithoutTeacherInput[]
     createMany?: AssignmentCreateManyTeacherInputEnvelope
     connect?: AssignmentWhereUniqueInput | AssignmentWhereUniqueInput[]
+  }
+
+  export type ClassRoomUncheckedCreateNestedManyWithoutHomeroomTeacherInput = {
+    create?: XOR<ClassRoomCreateWithoutHomeroomTeacherInput, ClassRoomUncheckedCreateWithoutHomeroomTeacherInput> | ClassRoomCreateWithoutHomeroomTeacherInput[] | ClassRoomUncheckedCreateWithoutHomeroomTeacherInput[]
+    connectOrCreate?: ClassRoomCreateOrConnectWithoutHomeroomTeacherInput | ClassRoomCreateOrConnectWithoutHomeroomTeacherInput[]
+    createMany?: ClassRoomCreateManyHomeroomTeacherInputEnvelope
+    connect?: ClassRoomWhereUniqueInput | ClassRoomWhereUniqueInput[]
   }
 
   export type StringFieldUpdateOperationsInput = {
@@ -21028,6 +21220,20 @@ export namespace Prisma {
     deleteMany?: AssignmentScalarWhereInput | AssignmentScalarWhereInput[]
   }
 
+  export type ClassRoomUpdateManyWithoutHomeroomTeacherNestedInput = {
+    create?: XOR<ClassRoomCreateWithoutHomeroomTeacherInput, ClassRoomUncheckedCreateWithoutHomeroomTeacherInput> | ClassRoomCreateWithoutHomeroomTeacherInput[] | ClassRoomUncheckedCreateWithoutHomeroomTeacherInput[]
+    connectOrCreate?: ClassRoomCreateOrConnectWithoutHomeroomTeacherInput | ClassRoomCreateOrConnectWithoutHomeroomTeacherInput[]
+    upsert?: ClassRoomUpsertWithWhereUniqueWithoutHomeroomTeacherInput | ClassRoomUpsertWithWhereUniqueWithoutHomeroomTeacherInput[]
+    createMany?: ClassRoomCreateManyHomeroomTeacherInputEnvelope
+    set?: ClassRoomWhereUniqueInput | ClassRoomWhereUniqueInput[]
+    disconnect?: ClassRoomWhereUniqueInput | ClassRoomWhereUniqueInput[]
+    delete?: ClassRoomWhereUniqueInput | ClassRoomWhereUniqueInput[]
+    connect?: ClassRoomWhereUniqueInput | ClassRoomWhereUniqueInput[]
+    update?: ClassRoomUpdateWithWhereUniqueWithoutHomeroomTeacherInput | ClassRoomUpdateWithWhereUniqueWithoutHomeroomTeacherInput[]
+    updateMany?: ClassRoomUpdateManyWithWhereWithoutHomeroomTeacherInput | ClassRoomUpdateManyWithWhereWithoutHomeroomTeacherInput[]
+    deleteMany?: ClassRoomScalarWhereInput | ClassRoomScalarWhereInput[]
+  }
+
   export type IntFieldUpdateOperationsInput = {
     set?: number
     increment?: number
@@ -21048,6 +21254,20 @@ export namespace Prisma {
     update?: AssignmentUpdateWithWhereUniqueWithoutTeacherInput | AssignmentUpdateWithWhereUniqueWithoutTeacherInput[]
     updateMany?: AssignmentUpdateManyWithWhereWithoutTeacherInput | AssignmentUpdateManyWithWhereWithoutTeacherInput[]
     deleteMany?: AssignmentScalarWhereInput | AssignmentScalarWhereInput[]
+  }
+
+  export type ClassRoomUncheckedUpdateManyWithoutHomeroomTeacherNestedInput = {
+    create?: XOR<ClassRoomCreateWithoutHomeroomTeacherInput, ClassRoomUncheckedCreateWithoutHomeroomTeacherInput> | ClassRoomCreateWithoutHomeroomTeacherInput[] | ClassRoomUncheckedCreateWithoutHomeroomTeacherInput[]
+    connectOrCreate?: ClassRoomCreateOrConnectWithoutHomeroomTeacherInput | ClassRoomCreateOrConnectWithoutHomeroomTeacherInput[]
+    upsert?: ClassRoomUpsertWithWhereUniqueWithoutHomeroomTeacherInput | ClassRoomUpsertWithWhereUniqueWithoutHomeroomTeacherInput[]
+    createMany?: ClassRoomCreateManyHomeroomTeacherInputEnvelope
+    set?: ClassRoomWhereUniqueInput | ClassRoomWhereUniqueInput[]
+    disconnect?: ClassRoomWhereUniqueInput | ClassRoomWhereUniqueInput[]
+    delete?: ClassRoomWhereUniqueInput | ClassRoomWhereUniqueInput[]
+    connect?: ClassRoomWhereUniqueInput | ClassRoomWhereUniqueInput[]
+    update?: ClassRoomUpdateWithWhereUniqueWithoutHomeroomTeacherInput | ClassRoomUpdateWithWhereUniqueWithoutHomeroomTeacherInput[]
+    updateMany?: ClassRoomUpdateManyWithWhereWithoutHomeroomTeacherInput | ClassRoomUpdateManyWithWhereWithoutHomeroomTeacherInput[]
+    deleteMany?: ClassRoomScalarWhereInput | ClassRoomScalarWhereInput[]
   }
 
   export type AssignmentCreateNestedManyWithoutSubjectInput = {
@@ -21606,6 +21826,22 @@ export namespace Prisma {
     update?: XOR<XOR<StudentUpdateToOneWithWhereWithoutAttendancesInput, StudentUpdateWithoutAttendancesInput>, StudentUncheckedUpdateWithoutAttendancesInput>
   }
 
+  export type TeacherCreateNestedOneWithoutHomeroomClassesInput = {
+    create?: XOR<TeacherCreateWithoutHomeroomClassesInput, TeacherUncheckedCreateWithoutHomeroomClassesInput>
+    connectOrCreate?: TeacherCreateOrConnectWithoutHomeroomClassesInput
+    connect?: TeacherWhereUniqueInput
+  }
+
+  export type TeacherUpdateOneWithoutHomeroomClassesNestedInput = {
+    create?: XOR<TeacherCreateWithoutHomeroomClassesInput, TeacherUncheckedCreateWithoutHomeroomClassesInput>
+    connectOrCreate?: TeacherCreateOrConnectWithoutHomeroomClassesInput
+    upsert?: TeacherUpsertWithoutHomeroomClassesInput
+    disconnect?: TeacherWhereInput | boolean
+    delete?: TeacherWhereInput | boolean
+    connect?: TeacherWhereUniqueInput
+    update?: XOR<XOR<TeacherUpdateToOneWithWhereWithoutHomeroomClassesInput, TeacherUpdateWithoutHomeroomClassesInput>, TeacherUncheckedUpdateWithoutHomeroomClassesInput>
+  }
+
   export type TeacherCreateNestedOneWithoutAssignmentsInput = {
     create?: XOR<TeacherCreateWithoutAssignmentsInput, TeacherUncheckedCreateWithoutAssignmentsInput>
     connectOrCreate?: TeacherCreateOrConnectWithoutAssignmentsInput
@@ -21862,6 +22098,31 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type ClassRoomCreateWithoutHomeroomTeacherInput = {
+    name: string
+    level: string
+    grade: number
+    status?: string
+  }
+
+  export type ClassRoomUncheckedCreateWithoutHomeroomTeacherInput = {
+    id?: number
+    name: string
+    level: string
+    grade: number
+    status?: string
+  }
+
+  export type ClassRoomCreateOrConnectWithoutHomeroomTeacherInput = {
+    where: ClassRoomWhereUniqueInput
+    create: XOR<ClassRoomCreateWithoutHomeroomTeacherInput, ClassRoomUncheckedCreateWithoutHomeroomTeacherInput>
+  }
+
+  export type ClassRoomCreateManyHomeroomTeacherInputEnvelope = {
+    data: ClassRoomCreateManyHomeroomTeacherInput | ClassRoomCreateManyHomeroomTeacherInput[]
+    skipDuplicates?: boolean
+  }
+
   export type AssignmentUpsertWithWhereUniqueWithoutTeacherInput = {
     where: AssignmentWhereUniqueInput
     update: XOR<AssignmentUpdateWithoutTeacherInput, AssignmentUncheckedUpdateWithoutTeacherInput>
@@ -21887,6 +22148,34 @@ export namespace Prisma {
     subjectId?: IntFilter<"Assignment"> | number
     className?: StringFilter<"Assignment"> | string
     academicYear?: StringFilter<"Assignment"> | string
+  }
+
+  export type ClassRoomUpsertWithWhereUniqueWithoutHomeroomTeacherInput = {
+    where: ClassRoomWhereUniqueInput
+    update: XOR<ClassRoomUpdateWithoutHomeroomTeacherInput, ClassRoomUncheckedUpdateWithoutHomeroomTeacherInput>
+    create: XOR<ClassRoomCreateWithoutHomeroomTeacherInput, ClassRoomUncheckedCreateWithoutHomeroomTeacherInput>
+  }
+
+  export type ClassRoomUpdateWithWhereUniqueWithoutHomeroomTeacherInput = {
+    where: ClassRoomWhereUniqueInput
+    data: XOR<ClassRoomUpdateWithoutHomeroomTeacherInput, ClassRoomUncheckedUpdateWithoutHomeroomTeacherInput>
+  }
+
+  export type ClassRoomUpdateManyWithWhereWithoutHomeroomTeacherInput = {
+    where: ClassRoomScalarWhereInput
+    data: XOR<ClassRoomUpdateManyMutationInput, ClassRoomUncheckedUpdateManyWithoutHomeroomTeacherInput>
+  }
+
+  export type ClassRoomScalarWhereInput = {
+    AND?: ClassRoomScalarWhereInput | ClassRoomScalarWhereInput[]
+    OR?: ClassRoomScalarWhereInput[]
+    NOT?: ClassRoomScalarWhereInput | ClassRoomScalarWhereInput[]
+    id?: IntFilter<"ClassRoom"> | number
+    name?: StringFilter<"ClassRoom"> | string
+    level?: StringFilter<"ClassRoom"> | string
+    grade?: IntFilter<"ClassRoom"> | number
+    status?: StringFilter<"ClassRoom"> | string
+    homeroomTeacherId?: IntNullableFilter<"ClassRoom"> | number | null
   }
 
   export type AssignmentCreateWithoutSubjectInput = {
@@ -22038,7 +22327,7 @@ export namespace Prisma {
 
   export type SubjectCreateWithoutCpsInput = {
     name: string
-    level?: string
+    level: string
     assignments?: AssignmentCreateNestedManyWithoutSubjectInput
     assessments?: AssessmentCreateNestedManyWithoutSubjectInput
   }
@@ -22046,7 +22335,7 @@ export namespace Prisma {
   export type SubjectUncheckedCreateWithoutCpsInput = {
     id?: number
     name: string
-    level?: string
+    level: string
     assignments?: AssignmentUncheckedCreateNestedManyWithoutSubjectInput
     assessments?: AssessmentUncheckedCreateNestedManyWithoutSubjectInput
   }
@@ -22561,7 +22850,7 @@ export namespace Prisma {
 
   export type SubjectCreateWithoutAssessmentsInput = {
     name: string
-    level?: string
+    level: string
     assignments?: AssignmentCreateNestedManyWithoutSubjectInput
     cps?: CPCreateNestedManyWithoutSubjectInput
   }
@@ -22569,7 +22858,7 @@ export namespace Prisma {
   export type SubjectUncheckedCreateWithoutAssessmentsInput = {
     id?: number
     name: string
-    level?: string
+    level: string
     assignments?: AssignmentUncheckedCreateNestedManyWithoutSubjectInput
     cps?: CPUncheckedCreateNestedManyWithoutSubjectInput
   }
@@ -22845,6 +23134,72 @@ export namespace Prisma {
     promotions?: StudentPromotionUncheckedUpdateManyWithoutStudentNestedInput
   }
 
+  export type TeacherCreateWithoutHomeroomClassesInput = {
+    identity_number: string
+    password: string
+    fullname: string
+    birth_date?: string | null
+    education?: string | null
+    address?: string | null
+    role?: string
+    status?: string
+    assignments?: AssignmentCreateNestedManyWithoutTeacherInput
+  }
+
+  export type TeacherUncheckedCreateWithoutHomeroomClassesInput = {
+    id?: number
+    identity_number: string
+    password: string
+    fullname: string
+    birth_date?: string | null
+    education?: string | null
+    address?: string | null
+    role?: string
+    status?: string
+    assignments?: AssignmentUncheckedCreateNestedManyWithoutTeacherInput
+  }
+
+  export type TeacherCreateOrConnectWithoutHomeroomClassesInput = {
+    where: TeacherWhereUniqueInput
+    create: XOR<TeacherCreateWithoutHomeroomClassesInput, TeacherUncheckedCreateWithoutHomeroomClassesInput>
+  }
+
+  export type TeacherUpsertWithoutHomeroomClassesInput = {
+    update: XOR<TeacherUpdateWithoutHomeroomClassesInput, TeacherUncheckedUpdateWithoutHomeroomClassesInput>
+    create: XOR<TeacherCreateWithoutHomeroomClassesInput, TeacherUncheckedCreateWithoutHomeroomClassesInput>
+    where?: TeacherWhereInput
+  }
+
+  export type TeacherUpdateToOneWithWhereWithoutHomeroomClassesInput = {
+    where?: TeacherWhereInput
+    data: XOR<TeacherUpdateWithoutHomeroomClassesInput, TeacherUncheckedUpdateWithoutHomeroomClassesInput>
+  }
+
+  export type TeacherUpdateWithoutHomeroomClassesInput = {
+    identity_number?: StringFieldUpdateOperationsInput | string
+    password?: StringFieldUpdateOperationsInput | string
+    fullname?: StringFieldUpdateOperationsInput | string
+    birth_date?: NullableStringFieldUpdateOperationsInput | string | null
+    education?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    assignments?: AssignmentUpdateManyWithoutTeacherNestedInput
+  }
+
+  export type TeacherUncheckedUpdateWithoutHomeroomClassesInput = {
+    id?: IntFieldUpdateOperationsInput | number
+    identity_number?: StringFieldUpdateOperationsInput | string
+    password?: StringFieldUpdateOperationsInput | string
+    fullname?: StringFieldUpdateOperationsInput | string
+    birth_date?: NullableStringFieldUpdateOperationsInput | string | null
+    education?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    assignments?: AssignmentUncheckedUpdateManyWithoutTeacherNestedInput
+  }
+
   export type TeacherCreateWithoutAssignmentsInput = {
     identity_number: string
     password: string
@@ -22854,6 +23209,7 @@ export namespace Prisma {
     address?: string | null
     role?: string
     status?: string
+    homeroomClasses?: ClassRoomCreateNestedManyWithoutHomeroomTeacherInput
   }
 
   export type TeacherUncheckedCreateWithoutAssignmentsInput = {
@@ -22866,6 +23222,7 @@ export namespace Prisma {
     address?: string | null
     role?: string
     status?: string
+    homeroomClasses?: ClassRoomUncheckedCreateNestedManyWithoutHomeroomTeacherInput
   }
 
   export type TeacherCreateOrConnectWithoutAssignmentsInput = {
@@ -22875,7 +23232,7 @@ export namespace Prisma {
 
   export type SubjectCreateWithoutAssignmentsInput = {
     name: string
-    level?: string
+    level: string
     cps?: CPCreateNestedManyWithoutSubjectInput
     assessments?: AssessmentCreateNestedManyWithoutSubjectInput
   }
@@ -22883,7 +23240,7 @@ export namespace Prisma {
   export type SubjectUncheckedCreateWithoutAssignmentsInput = {
     id?: number
     name: string
-    level?: string
+    level: string
     cps?: CPUncheckedCreateNestedManyWithoutSubjectInput
     assessments?: AssessmentUncheckedCreateNestedManyWithoutSubjectInput
   }
@@ -22913,6 +23270,7 @@ export namespace Prisma {
     address?: NullableStringFieldUpdateOperationsInput | string | null
     role?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    homeroomClasses?: ClassRoomUpdateManyWithoutHomeroomTeacherNestedInput
   }
 
   export type TeacherUncheckedUpdateWithoutAssignmentsInput = {
@@ -22925,6 +23283,7 @@ export namespace Prisma {
     address?: NullableStringFieldUpdateOperationsInput | string | null
     role?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    homeroomClasses?: ClassRoomUncheckedUpdateManyWithoutHomeroomTeacherNestedInput
   }
 
   export type SubjectUpsertWithoutAssignmentsInput = {
@@ -23194,6 +23553,14 @@ export namespace Prisma {
     academicYear?: string
   }
 
+  export type ClassRoomCreateManyHomeroomTeacherInput = {
+    id?: number
+    name: string
+    level: string
+    grade: number
+    status?: string
+  }
+
   export type AssignmentUpdateWithoutTeacherInput = {
     className?: StringFieldUpdateOperationsInput | string
     academicYear?: StringFieldUpdateOperationsInput | string
@@ -23212,6 +23579,29 @@ export namespace Prisma {
     subjectId?: IntFieldUpdateOperationsInput | number
     className?: StringFieldUpdateOperationsInput | string
     academicYear?: StringFieldUpdateOperationsInput | string
+  }
+
+  export type ClassRoomUpdateWithoutHomeroomTeacherInput = {
+    name?: StringFieldUpdateOperationsInput | string
+    level?: StringFieldUpdateOperationsInput | string
+    grade?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+  }
+
+  export type ClassRoomUncheckedUpdateWithoutHomeroomTeacherInput = {
+    id?: IntFieldUpdateOperationsInput | number
+    name?: StringFieldUpdateOperationsInput | string
+    level?: StringFieldUpdateOperationsInput | string
+    grade?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+  }
+
+  export type ClassRoomUncheckedUpdateManyWithoutHomeroomTeacherInput = {
+    id?: IntFieldUpdateOperationsInput | number
+    name?: StringFieldUpdateOperationsInput | string
+    level?: StringFieldUpdateOperationsInput | string
+    grade?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
   }
 
   export type AssignmentCreateManySubjectInput = {

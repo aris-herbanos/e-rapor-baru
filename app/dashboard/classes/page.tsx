@@ -25,6 +25,14 @@ type ClassRoom = {
   level: string;
   grade: number;
   status?: string;
+  homeroomTeacherId: number | null;
+  homeroomTeacher: { fullname: string } | null;
+};
+
+type Teacher = {
+  id: number;
+  fullname: string;
+  identity_number: string;
 };
 
 type MessageType = 'success' | 'error' | '';
@@ -34,6 +42,9 @@ export default function ClassesPage() {
 
   const [name, setName] = useState('');
   const [grade, setGrade] = useState('7');
+  const [homeroomTeacherId, setHomeroomTeacherId] = useState('');
+  const [teachers, setTeachers] = useState<Teacher[] | null>(null);
+  const [teachersError, setTeachersError] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
 
   const [search, setSearch] = useState('');
@@ -88,9 +99,27 @@ export default function ClassesPage() {
     fetchClasses();
   }, []);
 
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetch('/api/teachers', { cache: 'no-store', signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error('Gagal memuat daftar guru.');
+        const { data }: { data: Teacher[] } = await res.json();
+        if (!Array.isArray(data)) throw new Error('Data guru tidak valid.');
+        setTeachers(data.sort((a, b) => a.fullname.localeCompare(b.fullname, 'id')));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setTeachersError(true);
+      });
+
+    return () => controller.abort();
+  }, []);
+
   const resetForm = () => {
     setName('');
     setGrade('7');
+    setHomeroomTeacherId('');
     setEditingId(null);
   };
 
@@ -98,6 +127,7 @@ export default function ClassesPage() {
     setEditingId(item.id);
     setName(item.name);
     setGrade(String(item.grade));
+    setHomeroomTeacherId(item.homeroomTeacherId?.toString() ?? '');
     setMessage('');
     setMessageType('');
 
@@ -143,6 +173,9 @@ export default function ClassesPage() {
           name: trimmedName,
           level: getLevelByGrade(numericGrade),
           grade: numericGrade,
+          homeroomTeacherId: teachers === null
+            ? undefined
+            : homeroomTeacherId ? Number(homeroomTeacherId) : null,
         }),
       });
 
@@ -525,6 +558,33 @@ export default function ClassesPage() {
                 </select>
               </div>
 
+              <div>
+                <label htmlFor="homeroom-teacher" className="mb-1.5 block text-xs font-medium">
+                  Wali Kelas
+                </label>
+
+                <select
+                  id="homeroom-teacher"
+                  value={homeroomTeacherId}
+                  onChange={e => setHomeroomTeacherId(e.target.value)}
+                  disabled={teachers === null || loading}
+                  className="h-9 w-full rounded border border-[#8c8f94] bg-white px-3 text-sm outline-none focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1] disabled:bg-[#f6f7f7]"
+                >
+                  <option value="">Belum ditetapkan</option>
+                  {teachers?.map(teacher => (
+                    <option key={teacher.id} value={teacher.id}>
+                      {teacher.fullname} ({teacher.identity_number})
+                    </option>
+                  ))}
+                </select>
+
+                {teachers === null && (
+                  <p className="mt-1 text-[10px] text-[#646970]" role="status">
+                    {teachersError ? 'Daftar guru gagal dimuat.' : 'Memuat daftar guru…'}
+                  </p>
+                )}
+              </div>
+
               <div className="rounded border border-[#dcdcde] bg-[#f6f7f7] p-3">
                 <div className="text-[11px] text-[#646970]">
                   Jenjang pendidikan
@@ -694,6 +754,7 @@ export default function ClassesPage() {
                         <th className="px-4 py-3">No.</th>
                         <th className="px-4 py-3">Nama Kelas</th>
                         <th className="px-4 py-3">Jenjang</th>
+                        <th className="px-4 py-3">Wali Kelas</th>
                         <th className="px-4 py-3">Status</th>
                         <th className="px-4 py-3 text-right">Tindakan</th>
                       </tr>
@@ -737,6 +798,8 @@ export default function ClassesPage() {
                                 {getLevelByGrade(Number(cls.grade))}
                               </span>
                             </td>
+
+                            <td className="px-4 py-3">{cls.homeroomTeacher?.fullname ?? '—'}</td>
 
                             <td className="px-4 py-3">
                               <span className={`inline-flex items-center gap-1.5 text-[10px] ${
@@ -814,6 +877,11 @@ export default function ClassesPage() {
                                 {isActive ? 'Aktif' : 'Tidak Aktif'}
                               </span>
                             </div>
+                            {cls.homeroomTeacher && (
+                              <p className="mt-1 text-xs text-[#50575e]">
+                                Wali kelas {cls.homeroomTeacher.fullname}
+                              </p>
+                            )}
                           </div>
 
                           <div className="flex shrink-0 gap-1">

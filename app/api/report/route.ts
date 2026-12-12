@@ -185,7 +185,7 @@ export async function GET(
     const [classroom, totalStudents] = await Promise.all([
       prisma.classRoom.findUnique({
         where: { name: student.class_name },
-        select: { level: true },
+        select: { level: true, homeroomTeacher: { select: { fullname: true } } },
       }),
       prisma.student.count({ where: { class_name: student.class_name } }).catch((error) => {
         console.warn('[REPORT_TOTAL_STUDENTS]', error);
@@ -260,6 +260,7 @@ export async function GET(
       ...student,
 
       classLevel: classroom?.level ?? null,
+      homeroomTeacherName: classroom?.homeroomTeacher?.fullname ?? null,
 
       schoolName:
         settings.schoolName,
