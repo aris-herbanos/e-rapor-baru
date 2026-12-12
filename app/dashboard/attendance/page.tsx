@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { schoolAttendanceDay } from '@/lib/attendance';
 
 import {
   CalendarCheck,
@@ -39,6 +40,7 @@ type Attendance = {
   studentId: number;
   status: string;
   date: string;
+  className: string;
   student?: {
     fullname?: string | null;
     class_name?: string | null;
@@ -83,22 +85,8 @@ const STATUS_OPTIONS: {
 // HELPERS
 // ============================================================
 
-function getLocalDate(date = new Date()) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-
-  return `${year}-${month}-${day}`;
-}
-
 function getDateOnly(value: string) {
-  if (!value) return '';
-
-  if (value.includes('T')) {
-    return value.split('T')[0];
-  }
-
-  return getLocalDate(new Date(value));
+  return value.slice(0, 10);
 }
 
 function formatDate(value: string) {
@@ -165,9 +153,10 @@ export default function AttendancePage() {
   const [students, setStudents] = useState<Student[]>([]);
 
   const [selectedClass, setSelectedClass] = useState('');
-  const [attendanceDate, setAttendanceDate] = useState(
-    () => getLocalDate()
-  );
+  const [attendanceDate, setAttendanceDate] = useState(() => schoolAttendanceDay());
+  const [readyInput, setReadyInput] = useState('');
+  const [inputLoadError, setInputLoadError] = useState('');
+  const [reloadInput, setReloadInput] = useState(0);
 
   const [classAttendanceMap, setClassAttendanceMap] = useState<
     Record<number, string>
@@ -177,15 +166,8 @@ export default function AttendancePage() {
     'input'
   );
 
-  const [rekapStartDate, setRekapStartDate] = useState(() => {
-    const date = new Date();
-    date.setDate(1);
-    return getLocalDate(date);
-  });
-
-  const [rekapEndDate, setRekapEndDate] = useState(
-    () => getLocalDate()
-  );
+  const [rekapStartDate, setRekapStartDate] = useState(() => `${schoolAttendanceDay().slice(0, 7)}-01`);
+  const [rekapEndDate, setRekapEndDate] = useState(() => schoolAttendanceDay());
 
   const [search, setSearch] = useState('');
   const [filterClass, setFilterClass] = useState('SEMUA');
@@ -305,32 +287,45 @@ export default function AttendancePage() {
   // INITIAL ATTENDANCE STATUS
   // ==========================================================
 
+  const inputKey = `${selectedClass}/${attendanceDate}/${reloadInput}`;
+  const inputReady = readyInput === inputKey && !loadingData;
+
   useEffect(() => {
-    if (!selectedClass) return;
+    if (!selectedClass || !attendanceDate) return;
+    const controller = new AbortController();
 
-    const initialMap: Record<number, string> = {};
-
-    filteredStudentsByClass.forEach((student) => {
-      const existing = attendances.find((attendance) => {
-        if (attendance.studentId !== student.id) return false;
-
-        return (
-          getDateOnly(attendance.date) === attendanceDate
+    const loadForDate = async () => {
+      setReadyInput('');
+      setInputLoadError('');
+      try {
+        const response = await fetch(
+          `/api/attendance?startDate=${encodeURIComponent(attendanceDate)}&endDate=${encodeURIComponent(attendanceDate)}`,
+          { cache: 'no-store', signal: controller.signal },
         );
-      });
+        const result = await response.json();
+        if (!response.ok || !Array.isArray(result.data)) {
+          throw new Error(result.message || 'Gagal memuat presensi pada tanggal yang dipilih.');
+        }
 
-      initialMap[student.id] = existing
-        ? existing.status
-        : 'HADIR';
-    });
+        const existing = new Map<number, string>(result.data.map(
+          (record: Attendance) => [record.studentId, record.status],
+        ));
+        if (!controller.signal.aborted) {
+          setClassAttendanceMap(Object.fromEntries(filteredStudentsByClass.map(student => [
+            student.id, existing.get(student.id) ?? 'HADIR',
+          ])));
+          setReadyInput(inputKey);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setInputLoadError(error instanceof Error ? error.message : 'Gagal memuat presensi.');
+        }
+      }
+    };
 
-    setClassAttendanceMap(initialMap);
-  }, [
-    selectedClass,
-    attendanceDate,
-    filteredStudentsByClass,
-    attendances,
-  ]);
+    void loadForDate();
+    return () => controller.abort();
+  }, [attendanceDate, filteredStudentsByClass, inputKey, selectedClass]);
 
   // ==========================================================
   // CHANGE STATUS
@@ -457,6 +452,14 @@ export default function AttendancePage() {
     rekapEndDate,
   ]);
 
+  const historyClassList = useMemo(
+    () => Array.from(new Set([
+      ...classList,
+      ...attendances.map(record => record.className).filter(Boolean),
+    ])).sort(),
+    [attendances, classList],
+  );
+
   // ==========================================================
   // HISTORY FILTER
   // ==========================================================
@@ -470,7 +473,7 @@ export default function AttendancePage() {
         `Santri ID: ${attendance.studentId}`;
 
       const className =
-        attendance.student?.class_name || '';
+        attendance.className || '';
 
       const matchesSearch =
         !keyword ||
@@ -507,6 +510,8 @@ export default function AttendancePage() {
   ) => {
     event.preventDefault();
 
+    if (loading || !inputReady) return;
+
     if (!selectedClass || !attendanceDate) {
       setMessage('Silakan pilih kelas dan tanggal.');
       setMessageType('error');
@@ -518,6 +523,7 @@ export default function AttendancePage() {
         studentId: Number(studentId),
         status,
         date: attendanceDate,
+        className: selectedClass,
       })
     );
 
@@ -973,6 +979,7 @@ export default function AttendancePage() {
                     <button
                       key={status.value}
                       type="button"
+                      disabled={!inputReady || loading}
                       onClick={() =>
                         handleSetAllStatus(status.value)
                       }
@@ -1066,6 +1073,7 @@ export default function AttendancePage() {
 
                                   <select
                                     value={currentStatus}
+                                    disabled={!inputReady || loading}
                                     onChange={(event) =>
                                       handleStatusChange(
                                         student.id,
@@ -1138,11 +1146,21 @@ export default function AttendancePage() {
 
                     <div className="text-[12px] text-[#646970]">
                       Tanggal: {formatDateLong(attendanceDate)}
+                      {inputLoadError ? (
+                        <div className="mt-1 text-red-700" role="alert">
+                          {inputLoadError}{' '}
+                          <button type="button" className="underline" onClick={() => setReloadInput(n => n + 1)}>
+                            Muat ulang presensi
+                          </button>
+                        </div>
+                      ) : !inputReady && (
+                        <div className="mt-1" role="status">Memuat presensi untuk tanggal ini…</div>
+                      )}
                     </div>
 
                     <button
                       type="submit"
-                      disabled={loading || loadingData}
+                      disabled={loading || !inputReady}
                       className="inline-flex items-center justify-center gap-2 rounded-[3px] border border-[#2271b1] bg-[#2271b1] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#135e96] disabled:cursor-not-allowed disabled:opacity-50"
                     >
 
@@ -1406,7 +1424,7 @@ export default function AttendancePage() {
                 Semua Kelas
               </option>
 
-              {classList.map((className) => (
+              {historyClassList.map((className) => (
                 <option
                   key={className}
                   value={className}
@@ -1535,7 +1553,7 @@ export default function AttendancePage() {
                         </td>
 
                         <td className="px-3 py-2 text-[#646970]">
-                          {attendance.student?.class_name || '-'}
+                          {attendance.className || '-'}
                         </td>
 
                         <td className="px-3 py-2 text-[#646970]">
