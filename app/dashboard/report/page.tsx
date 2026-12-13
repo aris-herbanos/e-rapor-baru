@@ -857,6 +857,12 @@ export default function ReportPage() {
               </div>
             </section>
 
+            {unlinkedAssessmentCount > 0 && (
+              <p className="hidden px-[10mm] pb-2 text-[9.5px] print:block">
+                {unlinkedAssessmentCount} catatan asesmen belum tertaut ke mapel dan tidak masuk perhitungan rapor.
+              </p>
+            )}
+
             {/* SECTION I: UJIAN LISAN */}
             <ReportSection
               number="I"

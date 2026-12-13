@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { getExamComponentScore } from './assessment-subject';
 import { test } from 'node:test';
 import { buildReportScores } from './report-scores';
 
@@ -65,4 +66,11 @@ test('uses the TP average for a missing exam when TP is present', () => {
   ]);
 
   assert.equal(records[0]?.score, 75);
+});
+
+test('uses the saved legacy exam in both views and preserves an explicit zero override', () => {
+  const exams = new Map([['STS', 77], ['STS_ORAL', 0]]);
+  assert.equal(getExamComponentScore(exams, 'STS', 'ORAL'), 0);
+  assert.equal(getExamComponentScore(exams, 'STS', 'WRITTEN'), 77);
+  assert.equal(getExamComponentScore(exams, 'SAS', 'WRITTEN'), undefined);
 });

@@ -2,7 +2,12 @@
 'use client';
 
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { normalizeAssessmentType } from '@/lib/assessment-subject';
+import {
+  getAssessmentSubject,
+  getExamComponentScore,
+  normalizeAssessmentType,
+  type AssessmentSubjectRelations,
+} from '@/lib/assessment-subject';
 
 type ClassRoom = { id: number; name: string; level: string; grade: number };
 type Subject = { id: number; name: string; level: string };
@@ -23,13 +28,12 @@ type Student = {
   class_name: string;
 };
 
-type Assessment = {
+type Assessment = AssessmentSubjectRelations & {
   id: number;
   studentId: number;
   tpId?: number | null;
   subjectId?: number | null;
   score: number;
-  type: string;
 };
 
 export default function AssessmentPage() {
@@ -122,6 +126,22 @@ export default function AssessmentPage() {
     );
   }, [students, selectedClass]);
 
+  const examsByStudent = useMemo(() => {
+    const exams = new Map<number, Map<string, Assessment>>();
+    if (!selectedSubjectId) return exams;
+    for (const assessment of assessments) {
+      if (getAssessmentSubject(assessment)?.id !== Number(selectedSubjectId)) continue;
+      const type = normalizeAssessmentType(assessment.type);
+      if (!/^(STS|SAS)(_(ORAL|WRITTEN))?$/.test(type)) continue;
+
+      const studentExams = exams.get(assessment.studentId) ?? new Map<string, Assessment>();
+      const previous = studentExams.get(type);
+      if (!previous || previous.id < assessment.id) studentExams.set(type, assessment);
+      exams.set(assessment.studentId, studentExams);
+    }
+    return exams;
+  }, [assessments, selectedSubjectId]);
+
   // =========================================================
   // GRADING PERCENTAGE
   // =========================================================
@@ -137,28 +157,15 @@ export default function AssessmentPage() {
     filteredStudents.forEach((student) => {
       let hasScore = false;
 
-      if (targetType === 'TP' && tpId) {
+      if (targetType === 'TP') {
         hasScore = assessments.some(
-          (a) =>
-            a.studentId === student.id &&
-            a.tpId === tpId &&
-            a.score !== null &&
-            a.score !== undefined
+          assessment => assessment.studentId === student.id && assessment.tpId === tpId &&
+            ['ORAL', 'WRITTEN'].includes(normalizeAssessmentType(assessment.type)),
         );
       } else {
-        const subjectId = Number(selectedSubjectId);
-
-        hasScore = assessments.some(
-          (a) =>
-            a.studentId === student.id &&
-            Number(a.subjectId) === subjectId &&
-            (
-              a.type === `${targetType}_ORAL` ||
-              a.type === `${targetType}_WRITTEN`
-            ) &&
-            a.score !== null &&
-            a.score !== undefined
-        );
+        const exams = examsByStudent.get(student.id);
+        hasScore = !!exams && (getExamComponentScore(exams, targetType, 'ORAL') !== undefined ||
+          getExamComponentScore(exams, targetType, 'WRITTEN') !== undefined);
       }
 
       if (hasScore) gradedCount++;
@@ -192,36 +199,26 @@ export default function AssessmentPage() {
       let foundOral;
       let foundWritten;
 
-      if (targetType === 'TP' && tpData) {
+      if (targetType === 'TP') {
         foundOral = assessments.find(
           (a) =>
             a.studentId === student.id &&
-            a.tpId === tpData.id &&
+            a.tpId === tpData?.id &&
             normalizeAssessmentType(a.type) === 'ORAL'
         );
 
         foundWritten = assessments.find(
           (a) =>
             a.studentId === student.id &&
-            a.tpId === tpData.id &&
+            a.tpId === tpData?.id &&
             normalizeAssessmentType(a.type) === 'WRITTEN'
         );
       } else {
-        const subjectId = Number(selectedSubjectId);
-
-        foundOral = assessments.find(
-          (a) =>
-            a.studentId === student.id &&
-            Number(a.subjectId) === subjectId &&
-            a.type === `${targetType}_ORAL`
-        );
-
-        foundWritten = assessments.find(
-          (a) =>
-            a.studentId === student.id &&
-            Number(a.subjectId) === subjectId &&
-            a.type === `${targetType}_WRITTEN`
-        );
+        const exams = examsByStudent.get(student.id);
+        if (exams) {
+          foundOral = getExamComponentScore(exams, targetType, 'ORAL');
+          foundWritten = getExamComponentScore(exams, targetType, 'WRITTEN');
+        }
       }
 
       if (foundOral) {
