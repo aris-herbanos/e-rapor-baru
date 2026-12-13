@@ -990,13 +990,8 @@ export default function ReportPage() {
               arabic="ملاحظات مربي الفصل"
             >
               <div className="min-h-[42px] border border-slate-300 bg-white p-2.5 text-[9.5px] leading-relaxed text-slate-800">
-                {reportData.homeroomNote ? (
-                  <p>{reportData.homeroomNote}</p>
-                ) : (
-                  <p className="italic text-slate-400">
-                    Pertahankan prestasi belajar, tingkatkan kedisiplinan, dan
-                    terus kembangkan semangat dalam menuntut ilmu di ma&apos;had.
-                  </p>
+                {reportData.homeroomNote?.trim() && (
+                  <p className="whitespace-pre-wrap">{reportData.homeroomNote}</p>
                 )}
               </div>
             </ReportSection>
