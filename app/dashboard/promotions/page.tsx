@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 type Student = {
   id: number;
@@ -37,6 +37,7 @@ export default function PromotionsPage() {
   const [loadingClasses, setLoadingClasses] = useState(true);
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const studentRequest = useRef(0);
 
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -81,7 +82,9 @@ export default function PromotionsPage() {
   // =========================================================
 
   const fetchStudents = async (className: string) => {
+    const requestId = ++studentRequest.current;
     if (!className) {
+      setLoadingStudents(false);
       setStudents([]);
       setSelectedIds([]);
       return;
@@ -89,6 +92,7 @@ export default function PromotionsPage() {
 
     try {
       setLoadingStudents(true);
+      setStudents([]);
       setError('');
       setSelectedIds([]);
 
@@ -100,6 +104,7 @@ export default function PromotionsPage() {
       );
 
       const result = await response.json();
+      if (requestId !== studentRequest.current) return;
 
       if (!response.ok) {
         throw new Error(
@@ -111,6 +116,7 @@ export default function PromotionsPage() {
         Array.isArray(result.data) ? result.data : []
       );
     } catch (err: unknown) {
+      if (requestId !== studentRequest.current) return;
       setError(
         err instanceof Error
           ? err.message
@@ -118,7 +124,7 @@ export default function PromotionsPage() {
       );
       setStudents([]);
     } finally {
-      setLoadingStudents(false);
+      if (requestId === studentRequest.current) setLoadingStudents(false);
     }
   };
 
@@ -181,15 +187,12 @@ export default function PromotionsPage() {
       return;
     }
 
-    if (
-      (status === 'NAIK' || status === 'LULUS') &&
-      !toClass
-    ) {
+    if (status === 'NAIK' && !toClass) {
       setError('Pilih kelas tujuan terlebih dahulu.');
       return;
     }
 
-    if (status === 'NAIK' && fromClass === toClass) {
+    if (status !== 'TINGGAL' && toClass && fromClass === toClass) {
       setError(
         'Kelas tujuan tidak boleh sama dengan kelas asal.'
       );
@@ -236,7 +239,8 @@ export default function PromotionsPage() {
         },
         body: JSON.stringify({
           studentIds: selectedIds,
-          toClass: toClass,
+          fromClass,
+          toClass,
           status,
           academicYear,
           note,
@@ -286,7 +290,7 @@ export default function PromotionsPage() {
       ? `Naikkan ${selectedCount} Siswa`
       : status === 'TINGGAL'
         ? `Tetapkan ${selectedCount} Siswa Tinggal Kelas`
-        : `Luluskan & Pindahkan ${selectedCount} Siswa`;
+        : toClass ? `Luluskan & Pindahkan ${selectedCount} Siswa` : `Luluskan ${selectedCount} Siswa`;
 
   return (
     <main className="min-h-screen bg-[#f0f0f1] text-[#1d2327] p-3 sm:p-5">
@@ -361,12 +365,15 @@ export default function PromotionsPage() {
                 <select
                   value={fromClass}
                   onChange={(e) => {
+                    studentRequest.current++;
+                    setStudents([]);
+                    setSelectedIds([]);
                     setFromClass(e.target.value);
                     setToClass('');
                     setMessage('');
                     setError('');
                   }}
-                  disabled={loadingClasses}
+                  disabled={loadingClasses || processing}
                   className="w-full h-9 px-2.5 border border-[#8c8f94] rounded-sm bg-white text-[13px] outline-none focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1] disabled:bg-[#f6f7f7]"
                 >
                   <option value="">
@@ -392,7 +399,7 @@ export default function PromotionsPage() {
                   Kelas Tujuan
                   {status === 'LULUS' && (
                     <span className="font-normal text-[#646970]">
-                      {' '}(SMA/Lainnya)
+                      {' '}(opsional)
                     </span>
                   )}
                 </label>
@@ -408,7 +415,7 @@ export default function PromotionsPage() {
                   className="w-full h-9 px-2.5 border border-[#8c8f94] rounded-sm bg-white text-[13px] outline-none focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1] disabled:bg-[#f6f7f7] disabled:text-[#a7aaad]"
                 >
                   <option value="">
-                    -- Pilih Kelas Tujuan --
+                    {status === 'LULUS' ? 'Lulus tanpa pindah kelas' : '-- Pilih Kelas Tujuan --'}
                   </option>
 
                   {availableTargetClasses.map((classroom) => (
