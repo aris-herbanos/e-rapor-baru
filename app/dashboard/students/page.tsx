@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { ChangeEvent, FormEvent, ReactNode } from 'react';
+import { parseStudentCsv } from '@/lib/student-csv';
 
 type Student = {
   id: number;
@@ -348,43 +349,7 @@ export default function StudentsPage() {
       try {
         setUploading(true);
 
-        const text = event.target?.result as string;
-        const lines = text
-          .split(/\r?\n/)
-          .map((line) => line.trim())
-          .filter(Boolean);
-
-        if (lines.length < 2) {
-          throw new Error('File CSV kosong atau format tidak valid.');
-        }
-
-        const parsedStudents: any[] = [];
-
-        for (let i = 1; i < lines.length; i++) {
-          const row =
-            lines[i].split(';').length > 1
-              ? lines[i].split(';')
-              : lines[i].split(',');
-
-          const cleanedRow = row.map((value) =>
-            value.trim().replace(/^["']|["']$/g, '')
-          );
-
-          if (cleanedRow.length >= 6) {
-            parsedStudents.push({
-              nisn: cleanedRow[0],
-              fullname: cleanedRow[1],
-              birth_info: cleanedRow[2],
-              class_name: cleanedRow[3],
-              gender: cleanedRow[4],
-              address: cleanedRow[5],
-            });
-          }
-        }
-
-        if (parsedStudents.length === 0) {
-          throw new Error('Tidak ditemukan data santri yang valid.');
-        }
+        const parsedStudents = parseStudentCsv(String(event.target?.result ?? ''));
 
         const res = await fetch('/api/students/bulk', {
           method: 'POST',
