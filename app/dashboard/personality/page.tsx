@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useMemo, useState, type FormEvent } from 'react';
 import {
   Award,
   CheckCircle2,
@@ -179,6 +179,7 @@ export default function PersonalityPage() {
     Record<number, PersonalityValue>
   >({});
 
+  const savedPersonality = useRef<Record<number, PersonalityValue>>({});
   const [loading, setLoading] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
   const [loadingClasses, setLoadingClasses] = useState(true);
@@ -385,6 +386,7 @@ export default function PersonalityPage() {
 
         if (active) {
           setStudents(filtered);
+          savedPersonality.current = map;
           setPersonalityData(map);
         }
       } catch (error) {
@@ -449,8 +451,22 @@ export default function PersonalityPage() {
     if (
       !selectedClass ||
       students.length === 0 ||
-      loading
+      loading ||
+      loadingData
     ) {
+      return;
+    }
+
+    const records = students.flatMap(({ id }) => {
+      const draft = personalityData[id] ?? defaultPersonality;
+      const saved = savedPersonality.current[id] ?? defaultPersonality;
+      const changes = personalityFields.flatMap(({ key }) =>
+        draft[key] === saved[key] ? [] : [[key, draft[key]] as const],
+      );
+      return changes.length ? [{ studentId: id, ...Object.fromEntries(changes) }] : [];
+    });
+    if (!records.length) {
+      setMessage('success:Tidak ada perubahan penilaian.');
       return;
     }
 
@@ -458,17 +474,6 @@ export default function PersonalityPage() {
     setMessage('');
 
     try {
-      const records = students.map((student) => ({
-        studentId: student.id,
-        suluk: personalityData[student.id]?.suluk || '-',
-        muwadhotah:
-          personalityData[student.id]?.muwadhotah || '-',
-        nadzofah:
-          personalityData[student.id]?.nadzofah || '-',
-        indhiplat:
-          personalityData[student.id]?.indhiplat || '-',
-      }));
-
       const res = await fetch('/api/personality', {
         method: 'POST',
         headers: {
@@ -488,6 +493,7 @@ export default function PersonalityPage() {
         );
       }
 
+      savedPersonality.current = personalityData;
       setMessage(
         'success:Penilaian kepribadian berhasil disimpan.',
       );
@@ -661,7 +667,7 @@ export default function PersonalityPage() {
               id="personality-class"
               value={selectedClass}
               onChange={(e) => setSelectedClass(e.target.value)}
-              disabled={loadingClasses}
+              disabled={loadingClasses || loading}
               className="h-9 w-full rounded-sm border border-[#8c8f94] bg-white px-2.5 text-[13px] text-[#1d2327] outline-none focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <option value="">
@@ -938,6 +944,7 @@ export default function PersonalityPage() {
 
                                 <select
                                   value={value}
+                                  disabled={loading}
                                   onChange={(e) =>
                                     handleChange(
                                       student.id,

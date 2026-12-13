@@ -41,18 +41,16 @@ export async function POST(request: Request) {
       }
 
       for (const [studentId, fields] of records) {
-        const data = {
-          className,
-          suluk: classRecordText(fields.suluk, '-'),
-          muwadhotah: classRecordText(fields.muwadhotah, '-'),
-          nadzofah: classRecordText(fields.nadzofah, '-'),
-          indhiplat: classRecordText(fields.indhiplat, '-'),
-        };
+        const keys = ['suluk', 'muwadhotah', 'nadzofah', 'indhiplat'] as const;
+        const data = Object.fromEntries(keys.flatMap(key =>
+          Object.prototype.hasOwnProperty.call(fields, key) ? [[key, classRecordText(fields[key], '-')]] : [],
+        ));
+        if (!Object.keys(data).length) continue;
 
         await tx.personality.upsert({
           where: { studentId },
-          update: data,
-          create: { studentId, ...data },
+          update: { className, ...data },
+          create: { studentId, className, ...data },
         });
       }
 

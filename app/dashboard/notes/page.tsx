@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent } from 'react';
 import {
   MessageSquareText,
   Users,
@@ -35,6 +35,7 @@ export default function NotesPage() {
   const [selectedClass, setSelectedClass] = useState('');
 
   const [notesData, setNotesData] = useState<Record<number, string>>({});
+  const savedNotes = useRef<Record<number, string>>({});
 
   const [loading, setLoading] = useState(false);
   const [loadingStudents, setLoadingStudents] = useState(false);
@@ -158,6 +159,7 @@ export default function NotesPage() {
 
         if (active) {
           setStudents(filteredStudents);
+          savedNotes.current = map;
           setNotesData(map);
         }
       } catch (error) {
@@ -210,7 +212,16 @@ export default function NotesPage() {
   const handleSave = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    if (!selectedClass || students.length === 0 || loading) {
+    if (!selectedClass || students.length === 0 || loading || loadingStudents) {
+      return;
+    }
+
+    const records = students.flatMap(({ id }) => {
+      const note = notesData[id] ?? '';
+      return note === (savedNotes.current[id] ?? '') ? [] : [{ studentId: id, note }];
+    });
+    if (!records.length) {
+      setMessage('success:Tidak ada perubahan catatan.');
       return;
     }
 
@@ -218,11 +229,6 @@ export default function NotesPage() {
     setMessage('');
 
     try {
-      const records = students.map((student) => ({
-        studentId: student.id,
-        note: notesData[student.id] || '',
-      }));
-
       const res = await fetch('/api/notes', {
         method: 'POST',
         headers: {
@@ -242,6 +248,7 @@ export default function NotesPage() {
         );
       }
 
+      savedNotes.current = notesData;
       setMessage(
         'success:Sukses! Catatan wali kelas berhasil disimpan.',
       );
@@ -364,7 +371,7 @@ export default function NotesPage() {
               id="selected-class"
               value={selectedClass}
               onChange={(e) => setSelectedClass(e.target.value)}
-              disabled={loadingClasses}
+              disabled={loadingClasses || loading}
               className="h-9 w-full rounded-sm border border-[#8c8f94] bg-white px-2.5 text-[13px] text-[#1d2327] outline-none focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <option value="">
@@ -584,6 +591,7 @@ export default function NotesPage() {
                           <textarea
                             rows={3}
                             value={note}
+                            disabled={loading}
                             onChange={(e) =>
                               handleChange(
                                 student.id,
