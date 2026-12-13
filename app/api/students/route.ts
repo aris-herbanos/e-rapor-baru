@@ -17,7 +17,7 @@ export async function GET() {
 // POST: Tambah santri baru
 export async function POST(request: Request) {
   try {
-    const { nisn, fullname, gender, class_name } = await request.json();
+    const { nisn, fullname, gender, class_name, birth_info, address } = await request.json();
 
     if (!nisn || !fullname || !gender || !class_name) {
       return NextResponse.json({ message: 'Semua kolom wajib diisi!' }, { status: 400 });
@@ -29,6 +29,8 @@ export async function POST(request: Request) {
         fullname,
         gender,
         class_name,
+        birth_info: typeof birth_info === 'string' ? birth_info.trim() || null : null,
+        address: typeof address === 'string' ? address.trim() || null : null,
       },
     });
 
