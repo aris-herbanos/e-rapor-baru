@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { Prisma } from '@/generated/prisma/client';
 import jwt from 'jsonwebtoken';
 
 /* ============================================================
@@ -243,6 +244,8 @@ export async function POST(
             .toUpperCase()
         : '';
 
+    const expectedFromClass = typeof body.fromClass === 'string' ? body.fromClass.trim() : '';
+
     const status =
       typeof body.status === 'string'
         ? body.status
@@ -273,8 +276,7 @@ export async function POST(
       );
     }
 
-    // Jika status NAIK atau LULUS dan memilih lanjut ke kelas baru, toClass wajib diisi
-    if ((status === 'NAIK' || status === 'LULUS') && !toClass) {
+    if (status === 'NAIK' && !toClass) {
       return NextResponse.json(
         {
           success: false,
@@ -317,186 +319,79 @@ export async function POST(
       );
     }
 
-    // Cek keberadaan kelas tujuan jika NAIK atau LULUS ke kelas baru
-    if ((status === 'NAIK' || status === 'LULUS') && toClass) {
-      const targetClass =
-        await prisma.classRoom.findFirst({
-          where: {
-            name: toClass,
-          },
-        });
+    const movesClass = status === 'NAIK' || (status === 'LULUS' && Boolean(toClass));
 
-      if (!targetClass) {
-        return NextResponse.json(
-          {
+    return await prisma.$transaction(async (tx) => {
+      if (movesClass) {
+        const target = await tx.$queryRaw<{ id: number }[]>`
+          SELECT id FROM "ClassRoom" WHERE name = ${toClass} FOR SHARE
+        `;
+        if (!target.length) {
+          return NextResponse.json({
             success: false,
-            message:
-              `Kelas tujuan ${toClass} tidak ditemukan dalam data kelas.`,
-          },
-          {
-            status: 404,
-          }
-        );
+            message: `Kelas tujuan ${toClass} tidak ditemukan dalam data kelas.`,
+          }, { status: 404 });
+        }
       }
-    }
 
-    const students =
-      await prisma.student.findMany({
-        where: {
-          id: {
-            in: studentIds,
-          },
-        },
-
-        select: {
-          id: true,
-          fullname: true,
-          class_name: true,
-        },
-      });
-
-    if (students.length === 0) {
-      return NextResponse.json(
-        {
+      const students = await tx.$queryRaw<{ id: number; class_name: string }[]>`
+        SELECT id, class_name FROM "Student"
+        WHERE id IN (${Prisma.join(studentIds)})
+        ORDER BY id
+        FOR UPDATE
+      `;
+      if (students.length !== studentIds.length) {
+        return NextResponse.json({
           success: false,
-          message:
-            'Data siswa tidak ditemukan.',
-        },
-        {
-          status: 404,
-        }
-      );
-    }
-
-    if (
-      students.length !==
-      studentIds.length
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            'Sebagian data siswa tidak ditemukan. Silakan muat ulang halaman dan coba lagi.',
-        },
-        {
-          status: 404,
-        }
-      );
-    }
-
-    /* ========================================================
-       TRANSACTION
-    ======================================================== */
-
-    const result =
-      await prisma.$transaction(
-        async (tx) => {
-          const promotions = [];
-
-          for (
-            const student of students
-          ) {
-            const fromClass =
-              student.class_name;
-
-            // Tentukan kelas akhir berdasarkan status
-            let finalToClass = fromClass;
-            if (status === 'NAIK') {
-              finalToClass = toClass;
-            } else if (status === 'LULUS') {
-              // Jika lulus dan memilih kelas tujuan (misal lanjut ke SMA), update kelasnya
-              finalToClass = toClass || 'LULUS';
-            }
-
-            // Update data kelas siswa jika NAIK atau LULUS ke kelas baru
-            if (
-              status === 'NAIK' ||
-              (status === 'LULUS' && toClass)
-            ) {
-              await tx.student.update({
-                where: {
-                  id: student.id,
-                },
-
-                data: {
-                  class_name: finalToClass,
-                },
-              });
-            }
-
-            const promotion =
-              await tx.studentPromotion.upsert(
-                {
-                  where: {
-                    studentId_academicYear:
-                      {
-                        studentId:
-                          student.id,
-
-                        academicYear,
-                      },
-                  },
-
-                  update: {
-                    fromClass,
-
-                    toClass:
-                      finalToClass,
-
-                    status,
-
-                    note:
-                      note || null,
-
-                    promotedAt:
-                      new Date(),
-                  },
-
-                  create: {
-                    studentId:
-                      student.id,
-
-                    academicYear,
-
-                    fromClass,
-
-                    toClass:
-                      finalToClass,
-
-                    status,
-
-                    note:
-                      note || null,
-                  },
-                }
-              );
-
-            promotions.push(
-              promotion
-            );
-          }
-
-          return promotions;
-        }
-      );
-
-    return NextResponse.json(
-      {
-        success: true,
-
-        message:
-          status === 'NAIK'
-            ? `${result.length} siswa berhasil dinaikkan ke kelas ${toClass}.`
-            : status === 'LULUS'
-            ? `${result.length} siswa berhasil diluluskan${toClass ? ` dan dipindahkan ke kelas ${toClass}` : ''}.`
-            : `${result.length} siswa ditetapkan tetap di kelas masing-masing.`,
-
-        data: result,
-      },
-      {
-        status: 200,
+          message: 'Sebagian data siswa tidak ditemukan. Silakan muat ulang halaman dan coba lagi.',
+        }, { status: 404 });
       }
-    );
+      if (expectedFromClass && students.some(student => student.class_name !== expectedFromClass)) {
+        return NextResponse.json({
+          success: false,
+          message: 'Kelas siswa sudah berubah. Muat ulang daftar sebelum memproses keputusan.',
+        }, { status: 409 });
+      }
+      if (movesClass && students.some(student => student.class_name === toClass)) {
+        return NextResponse.json({
+          success: false,
+          message: 'Kelas tujuan tidak boleh sama dengan kelas asal.',
+        }, { status: 400 });
+      }
+
+      if (movesClass) {
+        await tx.student.updateMany({
+          where: { id: { in: studentIds } },
+          data: { class_name: toClass },
+        });
+      }
+
+      const result = [];
+      for (const student of students) {
+        const fromClass = student.class_name;
+        const decision = {
+          fromClass,
+          toClass: movesClass ? toClass : status === 'LULUS' ? 'LULUS' : fromClass,
+          status,
+          note: note || null,
+        };
+        result.push(await tx.studentPromotion.upsert({
+          where: {
+            studentId_academicYear: { studentId: student.id, academicYear },
+          },
+          update: { ...decision, promotedAt: new Date() },
+          create: { ...decision, studentId: student.id, academicYear },
+        }));
+      }
+
+      const message = status === 'NAIK'
+        ? `${result.length} siswa berhasil dinaikkan ke kelas ${toClass}.`
+        : status === 'LULUS'
+          ? `${result.length} siswa berhasil diluluskan${toClass ? ` dan dipindahkan ke kelas ${toClass}` : ''}.`
+          : `${result.length} siswa ditetapkan tetap di kelas masing-masing.`;
+
+      return NextResponse.json({ success: true, message, data: result });
+    });
   } catch (error: any) {
     console.error(
       'POST /api/promotions ERROR:',
