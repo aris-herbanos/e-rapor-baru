@@ -1,5 +1,6 @@
 import {
   getAssessmentSubject,
+  getExamComponentScore,
   normalizeAssessmentType,
   type AssessmentSubjectRelations,
 } from './assessment-subject';
@@ -60,8 +61,8 @@ export function buildReportScores(assessments: Assessment[]): ReportScore[] {
   for (const { subject, tp, exams } of subjects.values()) {
     for (const type of ['ORAL', 'WRITTEN'] as const) {
       const tpScores = [...tp[type].values()];
-      const sts = exams.get(`STS_${type}`) ?? exams.get('STS');
-      const sas = exams.get(`SAS_${type}`) ?? exams.get('SAS');
+      const sts = getExamComponentScore(exams, 'STS', type);
+      const sas = getExamComponentScore(exams, 'SAS', type);
 
       let finalScore: number;
 

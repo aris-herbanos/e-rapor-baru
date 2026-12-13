@@ -20,3 +20,11 @@ export function getAssessmentSubject(assessment: AssessmentSubjectRelations) {
 
   return assessment.subject ?? tpSubject;
 }
+
+export function getExamComponentScore<T>(
+  exams: ReadonlyMap<string, T>,
+  exam: 'STS' | 'SAS',
+  component: 'ORAL' | 'WRITTEN',
+): T | undefined {
+  return exams.get(`${exam}_${component}`) ?? exams.get(exam);
+}
