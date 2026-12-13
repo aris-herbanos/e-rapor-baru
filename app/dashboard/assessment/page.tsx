@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { normalizeAssessmentType } from '@/lib/assessment-subject';
 
 type ClassRoom = { id: number; name: string; level: string; grade: number };
@@ -24,6 +24,7 @@ type Student = {
 };
 
 type Assessment = {
+  id: number;
   studentId: number;
   tpId?: number | null;
   subjectId?: number | null;
@@ -48,7 +49,10 @@ export default function AssessmentPage() {
   } | null>(null);
 
   const [scoresMap, setScoresMap] = useState<Record<string, string>>({});
+  const savedScores = useRef<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  const [dataReady, setDataReady] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [message, setMessage] = useState('');
 
   // =========================================================
@@ -56,76 +60,31 @@ export default function AssessmentPage() {
   // =========================================================
 
   const loadData = async () => {
+    setDataReady(false);
+    setLoadError('');
     try {
-      const [
-        classRes,
-        subjectRes,
-        currRes,
-        studentRes,
-        assessRes,
-      ] = await Promise.all([
-        fetch('/api/classes', { cache: 'no-store' }),
-        fetch('/api/subjects', { cache: 'no-store' }),
-        fetch('/api/curriculum', { cache: 'no-store' }),
-        fetch('/api/students', { cache: 'no-store' }),
-        fetch('/api/assessment', { cache: 'no-store' }),
-      ]);
-
-      const [
-        classData,
-        subjectData,
-        currData,
-        studentData,
-        assessData,
-      ] = await Promise.all([
-        classRes.json(),
-        subjectRes.json(),
-        currRes.json(),
-        studentRes.json(),
-        assessRes.json(),
-      ]);
-
-      if (classRes.ok) {
-        setClasses(
-          Array.isArray(classData)
-            ? classData
-            : classData?.data || []
-        );
-      }
-
-      if (subjectRes.ok) {
-        setSubjects(
-          Array.isArray(subjectData)
-            ? subjectData
-            : subjectData?.data || []
-        );
-      }
-
-      if (currRes.ok) {
-        setCps(
-          Array.isArray(currData)
-            ? currData
-            : currData?.data || []
-        );
-      }
-
-      if (studentRes.ok) {
-        setStudents(
-          Array.isArray(studentData)
-            ? studentData
-            : studentData?.data || []
-        );
-      }
-
-      if (assessRes.ok) {
-        setAssessments(
-          Array.isArray(assessData)
-            ? assessData
-            : assessData?.data || []
-        );
-      }
+      const data = await Promise.all([
+        ['/api/classes', 'kelas'],
+        ['/api/subjects', 'mata pelajaran'],
+        ['/api/curriculum', 'kurikulum'],
+        ['/api/students', 'santri'],
+        ['/api/assessment', 'nilai asesmen'],
+      ].map(async ([url, label]) => {
+        const response = await fetch(url, { cache: 'no-store' });
+        const payload = await response.json();
+        const rows = Array.isArray(payload) ? payload : payload?.data;
+        if (!response.ok || !Array.isArray(rows)) throw new Error(`Gagal memuat data ${label}.`);
+        return rows;
+      }));
+      const [classData, subjectData, currData, studentData, assessData] = data;
+      setClasses(classData);
+      setSubjects(subjectData);
+      setCps(currData);
+      setStudents(studentData);
+      setAssessments(assessData);
+      setDataReady(true);
     } catch (err) {
-      console.error('Gagal memuat data:', err);
+      setLoadError(err instanceof Error ? err.message : 'Gagal memuat data asesmen.');
     }
   };
 
@@ -219,6 +178,8 @@ export default function AssessmentPage() {
     title: string,
     tpData?: TP
   ) => {
+    if (!dataReady) return;
+    setMessage('');
     setActiveTarget({
       targetType,
       data: tpData,
@@ -274,6 +235,7 @@ export default function AssessmentPage() {
       }
     });
 
+    savedScores.current = initialMap;
     setScoresMap(initialMap);
   };
 
@@ -306,100 +268,61 @@ export default function AssessmentPage() {
   // =========================================================
 
   const handleSaveAllScores = async () => {
-    if (!activeTarget) return;
+    if (!activeTarget || !dataReady || loading || !selectedSubjectId) return;
 
-    if (!selectedSubjectId) {
-      setMessage('error:Mata pelajaran belum dipilih.');
+    const changes = filteredStudents.flatMap(student =>
+      (['ORAL', 'WRITTEN'] as const).flatMap(component => {
+        const key = `${student.id}-${component}`;
+        const previous = savedScores.current[key] ?? '';
+        const value = scoresMap[key] ?? '';
+        return value === previous ? [] : [{ student, component, key, value }];
+      }),
+    );
+    if (changes.some(change => change.value === '')) {
+      setMessage('error:Untuk menghapus nilai yang sudah tersimpan, gunakan menu Daftar Nilai.');
+      return;
+    }
+    if (!changes.length) {
+      setMessage('success:Tidak ada perubahan nilai.');
       return;
     }
 
     setLoading(true);
     setMessage('');
-
+    let savedCount = 0;
     try {
-      const subjectId = Number(selectedSubjectId);
-
-      for (const student of filteredStudents) {
-        const oralVal = scoresMap[`${student.id}-ORAL`];
-        const writtenVal = scoresMap[`${student.id}-WRITTEN`];
-
-        const saveOne = async (
-          value: string,
-          component: 'ORAL' | 'WRITTEN'
-        ) => {
-          const score = Number(value);
-
-          if (
-            !Number.isInteger(score) ||
-            score < 0 ||
-            score > 100
-          ) {
-            throw new Error(
-              `Nilai ${component.toLowerCase()} untuk ${student.fullname} harus bilangan bulat 0–100.`
-            );
-          }
-
-          const payload = {
-            studentId: student.id,
-            subjectId,
-            score,
-            type: activeTarget.targetType === 'TP'
-              ? component
-              : `${activeTarget.targetType}_${component}`,
-            tpId: activeTarget.targetType === 'TP' ? activeTarget.data?.id : null,
-          };
-
-          const response = await fetch('/api/assessment', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(payload),
-          });
-
-          let result: { success?: boolean; message?: string } | null = null;
-
-          try {
-            result = await response.json();
-          } catch {
-            // Respons gagal bisa berupa halaman HTML.
-          }
-
-          if (!response.ok || result?.success === false) {
-            throw new Error(
-              result?.message ||
-              `Gagal menyimpan nilai ${component.toLowerCase()} untuk ${student.fullname}.`
-            );
-          }
+      for (const { student, component, key, value } of changes) {
+        const payload = {
+          studentId: student.id,
+          className: selectedClass,
+          subjectId: Number(selectedSubjectId),
+          score: Number(value),
+          type: activeTarget.targetType === 'TP'
+            ? component
+            : `${activeTarget.targetType}_${component}`,
+          tpId: activeTarget.targetType === 'TP' ? activeTarget.data?.id : null,
         };
-
-        if (oralVal !== undefined && oralVal !== '') {
-          await saveOne(oralVal, 'ORAL');
+        const response = await fetch('/api/assessment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok || result?.success !== true || !result.assessment) {
+          throw new Error(result?.message || `Gagal menyimpan nilai untuk ${student.fullname}.`);
         }
 
-        if (writtenVal !== undefined && writtenVal !== '') {
-          await saveOne(writtenVal, 'WRITTEN');
-        }
+        const assessment: Assessment = result.assessment;
+        setAssessments(previous => [assessment, ...previous.filter(item => item.id !== assessment.id)]);
+        savedScores.current[key] = value;
+        savedCount++;
       }
 
-      await loadData();
-
-      setMessage(
-        'success:Semua nilai berhasil disimpan dan data asesmen telah diperbarui.'
-      );
-
-      setTimeout(() => {
-        setMessage('');
-        setActiveTarget(null);
-      }, 1500);
+      setMessage(`success:${savedCount} nilai berhasil disimpan.`);
+      setActiveTarget(null);
     } catch (err) {
-      console.error('Gagal menyimpan nilai:', err);
-
-      setMessage(
-        `error:${err instanceof Error ? err.message : 'Terjadi kesalahan saat menyimpan nilai.'}`
-      );
-
-      await loadData();
+      const detail = err instanceof Error ? err.message : 'Gagal menyimpan nilai.';
+      setMessage(`error:${savedCount} dari ${changes.length} perubahan tersimpan. ${detail}`);
     } finally {
       setLoading(false);
     }
@@ -434,7 +357,16 @@ export default function AssessmentPage() {
           NOTIFICATION
       ====================================================== */}
 
-      {message && (
+      {!dataReady && (
+        <div role={loadError ? 'alert' : 'status'} className="text-[13px]">
+          {loadError || 'Memuat data asesmen…'}
+          {loadError && (
+            <button type="button" onClick={loadData} className="ml-2 underline">Muat ulang</button>
+          )}
+        </div>
+      )}
+
+      {message && !activeTarget && (
         <div
           className={`rounded-[3px] border-l-4 px-4 py-3 text-[13px] ${
             isSuccess
@@ -473,6 +405,7 @@ export default function AssessmentPage() {
 
             <select
               value={selectedClass}
+              disabled={!dataReady || Boolean(activeTarget)}
               onChange={(e) => {
                 setSelectedClass(e.target.value);
                 setSelectedSubjectId('');
@@ -498,7 +431,7 @@ export default function AssessmentPage() {
 
             <select
               value={selectedSubjectId}
-              disabled={!classroom}
+              disabled={!dataReady || !classroom || Boolean(activeTarget)}
               onChange={(e) => {
                 setSelectedSubjectId(e.target.value);
               }}
@@ -529,7 +462,7 @@ export default function AssessmentPage() {
           ASSESSMENT CONTENT
       ====================================================== */}
 
-      {selectedClass && selectedSubjectId ? (
+      {dataReady && selectedClass && selectedSubjectId ? (
         <div className="space-y-5">
 
           {/* =================================================
@@ -945,6 +878,7 @@ export default function AssessmentPage() {
 
                             <input
                               type="number"
+                              disabled={loading}
                               min="0"
                               max="100"
                               value={
@@ -969,6 +903,7 @@ export default function AssessmentPage() {
 
                             <input
                               type="number"
+                              disabled={loading}
                               min="0"
                               max="100"
                               value={
@@ -999,6 +934,12 @@ export default function AssessmentPage() {
               )}
 
             </div>
+
+            {message && (
+              <p role={isSuccess ? 'status' : 'alert'} className="px-5 py-2 text-[13px]">
+                {displayMessage}
+              </p>
+            )}
 
             {/* MODAL FOOTER */}
 

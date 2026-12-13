@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAdmin, requireAuth } from '@/lib/auth';
 import { normalizeAssessmentType } from '@/lib/assessment-subject';
+import { studentsStillInClass } from '@/lib/student-class-records';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -96,7 +97,10 @@ export async function POST(request: Request) {
 
   const studentId = Number(body.studentId);
   const subjectId = Number(body.subjectId);
-  const score = Number(body.score);
+  const rawScore = body.score;
+  const score = typeof rawScore === 'number' || (typeof rawScore === 'string' && rawScore.trim())
+    ? Number(rawScore) : NaN;
+  const className = typeof body.className === 'string' ? body.className.trim() : '';
   const type = String(body.type ?? '').trim().toUpperCase();
 
   const tpId =
@@ -113,9 +117,6 @@ export async function POST(request: Request) {
   }
 
   if (
-    body.score === null ||
-    body.score === undefined ||
-    body.score === '' ||
     !Number.isInteger(score) ||
     score < 0 ||
     score > 100
@@ -191,7 +192,9 @@ export async function POST(request: Request) {
 
     for (let attempt = 0; ; attempt++) {
       try {
-        const { assessment, updated } = await prisma.$transaction(async (tx) => {
+        const saved = await prisma.$transaction(async (tx) => {
+          if (className && !await studentsStillInClass(tx, [studentId], className)) return null;
+
           const existing = await tx.assessment.findFirst({
             where,
             select: { id: true },
@@ -213,6 +216,9 @@ export async function POST(request: Request) {
           return { assessment, updated: !!existing };
         }, { isolationLevel: 'Serializable' });
 
+        if (!saved) return jsonError('Kelas santri sudah berubah. Muat ulang sebelum menyimpan nilai.', 409);
+
+        const { assessment, updated } = saved;
         return NextResponse.json(
           {
             success: true,
