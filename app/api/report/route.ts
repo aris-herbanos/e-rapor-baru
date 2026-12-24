@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
-import { buildReportScores } from '@/lib/report-scores';
+import { reportRows, average, classRank } from '@/lib/report-policy';
 import { getAssessmentSubject } from '@/lib/assessment-subject';
 import { attendanceStatusKey, latestAttendanceByDay, reportAttendanceRange } from '@/lib/attendance';
 
@@ -150,14 +150,18 @@ export async function GET(
     };
 
     const range = reportAttendanceRange(settings.academicYear, settings.semester);
-    const [classroom, totalStudents, attendanceRows] = await Promise.all([
+    const [classroom, classmates, attendanceRows] = await Promise.all([
       prisma.classRoom.findUnique({
         where: { name: student.class_name },
-        select: { level: true, homeroomTeacher: { select: { fullname: true } } },
+        select: { level: true, grade: true, homeroomTeacher: { select: { fullname: true } } },
       }),
-      prisma.student.count({ where: { class_name: student.class_name } }).catch((error) => {
-        console.warn('[REPORT_TOTAL_STUDENTS]', error);
-        return 1;
+      prisma.student.findMany({
+        where: { class_name: student.class_name, id: { not: studentId } },
+        select: { assessments: { include: {
+          subject: true, tp: { select: { cp: { select: {
+            subject: true, grade: true, semester: true,
+          } } } },
+        } } },
       }),
       range ? prisma.attendance.findMany({
         where: { studentId, date: range },
@@ -172,28 +176,25 @@ export async function GET(
       if (status === 'sakit' || status === 'izin' || status === 'alpa') attendance[status]++;
     }
 
-    const scoreRecords = buildReportScores(student.assessments);
-
-    /* =====================================================
-4. RATA-RATA KESELURUHAN
-    ===================================================== */
-
-    const totalScore =
-      scoreRecords.reduce(
-        (total, record) =>
-          total + record.score,
-        0
-      );
-
-    const averageScore =
-      scoreRecords.length > 0
-        ? Number(
-            (
-              totalScore /
-              scoreRecords.length
-            ).toFixed(1)
-          )
-        : 0;
+    const semester = ['genap', '2', 'semester 2'].includes(settings.semester.trim().toLowerCase()) ? 2 : 1;
+    const period = { grade: classroom?.grade, semester };
+    const curriculum = classroom ? await prisma.subject.findMany({
+      where: {
+        level: classroom.level,
+        OR: [
+          { cps: { some: period } },
+          { assignments: { some: { className: student.class_name, academicYear: settings.academicYear } } },
+        ],
+      },
+      select: { id: true, name: true, level: true,
+        cps: { where: period, orderBy: { id: 'asc' }, select: { description: true } },
+      },
+    }) : [];
+    const rowsFor = (values: Parameters<typeof reportRows>[0]) =>
+      reportRows(values, curriculum, classroom?.grade, classroom?.level, semester);
+    const scoreRecords = rowsFor(student.assessments);
+    const averageScore = average(scoreRecords);
+    const rank = classRank(averageScore, classmates.map(peer => average(rowsFor(peer.assessments))));
 
     /* =====================================================
 6. KEPRIBADIAN
@@ -276,9 +277,9 @@ export async function GET(
 
       averageScore,
 
-      totalStudents,
+      totalStudents: classmates.length + 1,
 
-      rank: null,
+      rank,
     };
 
     /* =====================================================

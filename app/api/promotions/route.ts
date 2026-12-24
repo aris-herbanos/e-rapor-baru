@@ -392,14 +392,14 @@ export async function POST(
 
       return NextResponse.json({ success: true, message, data: result });
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error(
       'POST /api/promotions ERROR:',
       error
     );
 
     if (
-      error?.code === 'P2025'
+      error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025'
     ) {
       return NextResponse.json(
         {
@@ -423,5 +423,42 @@ export async function POST(
         status: 500,
       }
     );
+  }
+}
+export async function PATCH(request: Request) {
+  const auth = verifyAdmin(request);
+  if (!auth.success) return auth.response;
+  const body = await request.json().catch(() => null);
+  if (!Number.isSafeInteger(body?.id) || typeof body.promotedAt !== 'string') {
+    return NextResponse.json({ message: 'Riwayat tidak valid.' }, { status: 400 });
+  }
+  const conflict = () => NextResponse.json({
+    message: 'Riwayat atau kelas sudah berubah. Muat ulang dan periksa kelas asal serta keputusan terakhir.',
+  }, { status: 409 });
+
+  try {
+    return await prisma.$transaction(async tx => {
+      const entry = await tx.studentPromotion.findUnique({ where: { id: body.id } });
+      if (!entry) return conflict();
+      // Lock in the same order as the bulk promotion handler.
+      const [student] = await tx.$queryRaw<{ class_name: string }[]>`
+        SELECT class_name FROM "Student" WHERE id = ${entry.studentId} FOR UPDATE
+      `;
+      const latest = await tx.studentPromotion.findFirst({
+        where: { studentId: entry.studentId, status: { not: 'DIBATALKAN' } },
+        orderBy: [{ promotedAt: 'desc' }, { id: 'desc' }],
+      });
+      if (!latest || latest.id !== entry.id || latest.status !== 'NAIK' ||
+          latest.promotedAt.toISOString() !== body.promotedAt ||
+          student?.class_name !== latest.toClass || latest.fromClass === latest.toClass) return conflict();
+      const origin = await tx.classRoom.findUnique({ where: { name: latest.fromClass } });
+      if (!origin) return conflict();
+      await tx.student.update({ where: { id: latest.studentId }, data: { class_name: latest.fromClass } });
+      await tx.studentPromotion.update({ where: { id: latest.id }, data: { status: 'DIBATALKAN' } });
+      return NextResponse.json({ success: true });
+    });
+  } catch (error) {
+    console.error('[UNDO_PROMOTION]', error);
+    return NextResponse.json({ message: 'Pembatalan gagal.' }, { status: 500 });
   }
 }
