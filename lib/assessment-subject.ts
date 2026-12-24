@@ -3,7 +3,7 @@ type Subject = { id: number; name: string; level: string };
 export type AssessmentSubjectRelations = {
   type: string;
   subject?: Subject | null;
-  tp?: { cp: { subject: Subject } } | null;
+  tp?: { cp: { subject: Subject; grade?: number; semester?: number } } | null;
 };
 
 export function normalizeAssessmentType(type: string): string {

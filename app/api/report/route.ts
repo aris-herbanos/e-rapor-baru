@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
-import { reportReview, reportRows, average, classRank } from '@/lib/report-policy';
+import { writtenCurriculum, writtenCoverage, reportReview, reportRows, average, classRank } from '@/lib/report-policy';
 import { getAssessmentSubject } from '@/lib/assessment-subject';
 import { attendanceStatusKey, latestAttendanceByDay, reportAttendanceRange } from '@/lib/attendance';
 
@@ -163,18 +163,17 @@ export async function GET(
 
     const semester = ['genap', '2', 'semester 2'].includes(settings.semester.trim().toLowerCase()) ? 2 : 1;
     const period = { grade: classroom?.grade, semester };
-    const curriculum = classroom ? await prisma.subject.findMany({
-      where: {
-        level: classroom.level,
-        OR: [
-          { cps: { some: period } },
-          { assignments: { some: { className: student.class_name, academicYear: settings.academicYear } } },
-        ],
-      },
-      select: { id: true, name: true, level: true,
+    const assignment = { className: student.class_name, academicYear: settings.academicYear.trim() };
+    const catalog = classroom ? await prisma.subject.findMany({
+      where: { OR: [{ level: classroom.level }, { assignments: { some: assignment } }] },
+      select: {
+        id: true, name: true, level: true,
+        assignments: { where: assignment, select: { id: true }, take: 1 },
         cps: { where: period, orderBy: { id: 'asc' }, select: { description: true } },
       },
     }) : [];
+    const curriculum = classroom ? writtenCurriculum(catalog,
+      classStudents.flatMap(row => row.assessments), classroom.level, classroom.grade, semester) : [];
     const rowsFor = (values: Parameters<typeof reportRows>[0]) =>
       reportRows(values, curriculum, classroom?.grade, classroom?.level, semester);
     const current = classStudents.find(row => row.id === studentId);
@@ -252,6 +251,8 @@ export async function GET(
 
       scoreRecords,
       review,
+      writtenCoverage: classroom?.level === 'SMA' ? writtenCoverage([scoreRecords, ...peerRows]) : [],
+      otherGradeTP: current.assessments.filter(row => classroom && row.tp && row.tp.cp.grade !== classroom.grade).length,
 
       unlinkedAssessmentCount: current.assessments.filter(
         (assessment) => !getAssessmentSubject(assessment)

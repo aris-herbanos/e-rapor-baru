@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import {
   RefreshCw,
   ClipboardList,
@@ -23,6 +23,7 @@ type AssessmentItem = AssessmentSubjectRelations & {
 };
 
 type ClassRoom = {
+  grade: number;
   id: number;
   name: string;
   level: string;
@@ -74,63 +75,64 @@ export default function NilaiPage() {
   const [savingLink, setSavingLink] = useState(false);
   const [linkError, setLinkError] = useState('');
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const [message, setMessage] = useState('');
 
   // =========================================================
   // AMBIL DATA
   // =========================================================
 
-  const fetchData = useCallback(async () => {
-    try {
-      setLoading(true);
-      setMessage('');
-
-      const [classRes, subjectRes, assessRes] = await Promise.all([
-        readList('/api/classes'),
-        readList('/api/subjects'),
-        readList('/api/assessment'),
-      ]);
-
-      const [classData, subjectData, assessData] = await Promise.all([
-        classRes.json(),
-        subjectRes.json(),
-        assessRes.json(),
-      ]);
-
-      if (!classRes.ok || !subjectRes.ok || !assessRes.ok) {
-        throw new Error('Gagal mengambil data dari server.');
-      }
-
-      setCanLinkAssessment(assessRes.headers.get('X-Can-Link-Assessment') === 'true');
-      setClasses(
-        Array.isArray(classData)
-          ? classData
-          : classData?.data || []
-      );
-
-      setSubjects(
-        Array.isArray(subjectData)
-          ? subjectData
-          : subjectData?.data || subjectData?.subjects || []
-      );
-
-      setAssessments(
-        Array.isArray(assessData)
-          ? assessData
-          : assessData?.data || []
-      );
-    } catch (err) {
-      console.error('Gagal memuat rekap nilai:', err);
-      setMessage('Gagal memuat rekapitulasi nilai asesmen. Silakan coba kembali.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    let active = true;
+    async function fetchData() {
+      try {
+        const [classRes, subjectRes, assessRes] = await Promise.all([
+          readList('/api/classes'),
+          readList('/api/subjects'),
+          readList('/api/assessment'),
+        ]);
+
+        const [classData, subjectData, assessData] = await Promise.all([
+          classRes.json(),
+          subjectRes.json(),
+          assessRes.json(),
+        ]);
+
+        if (!classRes.ok || !subjectRes.ok || !assessRes.ok) {
+          throw new Error('Gagal mengambil data dari server.');
+        }
+
+        if (!active) return;
+        setCanLinkAssessment(assessRes.headers.get('X-Can-Link-Assessment') === 'true');
+        setClasses(
+          Array.isArray(classData)
+            ? classData
+            : classData?.data || []
+        );
+
+        setSubjects(
+          Array.isArray(subjectData)
+            ? subjectData
+            : subjectData?.data || subjectData?.subjects || []
+        );
+
+        setAssessments(
+          Array.isArray(assessData)
+            ? assessData
+            : assessData?.data || []
+        );
+      } catch (err) {
+        if (!active) return;
+        console.error('Gagal memuat rekap nilai:', err);
+        setMessage('Gagal memuat rekapitulasi nilai asesmen. Silakan coba kembali.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void fetchData();
+    return () => { active = false; };
+  }, [attempt]);
 
   const linkAssessment = async () => {
     if (linkingId === null || !destinationSubject) return;
@@ -178,6 +180,10 @@ export default function NilaiPage() {
       const subject = getAssessmentSubject(item);
       const classLevel = classLevels.get(item.student?.class_name ?? '');
 
+      if (selectedSubject === 'other-grade') {
+        const grade = classes.find(c => c.name === item.student?.class_name)?.grade;
+        return grade && item.tp?.cp.grade && grade !== item.tp.cp.grade;
+      }
       if (selectedSubject === 'unlinked') return !subject;
       if (selectedSubject === 'wrong-level') {
         return subject && classLevel && subject.level.trim().toUpperCase() !== classLevel;
@@ -185,7 +191,7 @@ export default function NilaiPage() {
       return String(subject?.id) === selectedSubject;
 
     });
-  }, [assessments, classLevels, selectedClass, selectedSubject, search]);
+  }, [assessments, classes, classLevels, selectedClass, selectedSubject, search]);
 
   const pageSize = 50;
   const pages = Math.max(1, Math.ceil(filteredAssessments.length / pageSize));
@@ -254,7 +260,7 @@ export default function NilaiPage() {
 
         <button
           type="button"
-          onClick={fetchData}
+          onClick={() => { setMessage(''); setLoading(true); setAttempt(n => n + 1); }}
           disabled={loading}
           className="inline-flex h-9 items-center justify-center gap-2 self-start rounded-sm border border-[#2271b1] bg-[#2271b1] px-3 text-[13px] font-medium text-white hover:bg-[#135e96] disabled:cursor-not-allowed disabled:opacity-60 sm:self-auto"
         >
@@ -370,6 +376,7 @@ export default function NilaiPage() {
             >
               <option value="">Semua Mata Pelajaran</option>
               <option value="unlinked">Mapel belum tertaut</option>
+              <option value="other-grade">TP berbeda tingkat kelas</option>
               <option value="wrong-level">Jenjang mapel berbeda dari kelas</option>
               {subjects.map((subj) => (
                 <option key={subj.id} value={String(subj.id)}>
@@ -515,6 +522,7 @@ export default function NilaiPage() {
 
                       <td className="whitespace-nowrap px-3 py-3 text-[#50575e]">
                         {item.tpId === null ? '-' : `#${item.tpId}`}
+                        {item.tp?.cp.grade && <div className="text-xs">Kelas {item.tp.cp.grade} · Semester {item.tp.cp.semester}</div>}
                       </td>
 
                       <td className="whitespace-nowrap px-3 py-3">

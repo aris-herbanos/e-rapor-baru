@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { average, classRank, reportRows, subjectRule, reportReview } from './report-policy';
+import { writtenCurriculum, writtenCoverage, average, classRank, reportRows, subjectRule, reportReview } from './report-policy';
 
 const fiqh = { id: 1, level: 'SMP', name: 'Fiqih' };
 const item = { id: 1, subject: fiqh, tpId: null, score: 90, type: 'SAS_WRITTEN' };
@@ -54,4 +54,28 @@ test('review excludes missing scores from ranking and detects class-only written
   assert.equal(summary.rankedCount, 3);
   assert.equal(average(rows), 90);
   assert.deepEqual(reportReview([], [[extra]], 'SMP').missingWritten, []);
+});
+
+test('SMA includes matching assignments and written subjects from classmates without transferring scores', () => {
+  const local = { ...curriculum[0], cps: [], assignments: [] };
+  const peer = { ...curriculum[1], cps: [], assignments: [] };
+  const catalog = [local, peer, { ...fiqh, cps: [], assignments: [{ id: 1 }] }];
+  const written = { ...item, subject: peer, score: 0 };
+  const active = writtenCurriculum(catalog, [written], 'SMA', 12, 1);
+  assert.deepEqual(active.map(s => s.id), [2,3]);
+  const first = reportRows([{ ...item, subject: local, type: 'SAS_ORAL' }], active, 12, 'SMA', 1);
+  const second = reportRows([written], active, 12, 'SMA', 1);
+  assert.equal(average(first), 90);
+  assert.equal(average(second), 0);
+  assert.deepEqual(writtenCoverage([first,second]), [{name:'Fiqh',filled:0},{name:'Tauhid',filled:1}]);
+  assert.ok(first.filter(r => r.type === 'WRITTEN').every(r => r.score === null));
+});
+
+test('unrelated grades, semesters and ambiguous subject aliases do not add a written requirement', () => {
+  const local = { ...curriculum[0], cps: [], assignments: [] };
+  const cp = {subject: local, grade:11, semester:1};
+  const tp = { ...item, type:'WRITTEN', tpId:55, tp:{cp} };
+  assert.deepEqual(writtenCurriculum([local], [tp], 'SMA', 12, 1), []);
+  assert.deepEqual(writtenCurriculum([local], [tp], 'SMA', 11, 2), []);
+  assert.deepEqual(writtenCurriculum([local,{...local,id:99,name:'Fiqih'}, {...fiqh,cps:[],assignments:[{id:1}]}], [], 'SMA', 12, 1), []);
 });
