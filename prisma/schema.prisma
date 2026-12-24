@@ -226,3 +226,11 @@ model StudentPromotion {
   @@index([toClass])
   @@index([status])
 }
+// Private link history, maintained only by the repair migration.
+model ExamLinkRepair20261224 {
+  assessment_id Int @id
+  old_subject_id Int
+  new_subject_id Int
+
+  @@ignore
+}
