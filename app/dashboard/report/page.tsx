@@ -9,7 +9,7 @@ import {
   UserRound,
   RefreshCw,
 } from 'lucide-react';
-import type { ReportScore } from '@/lib/report-scores';
+import type { ReportRow } from '@/lib/report-policy';
 
 /* ============================================================
    TYPES
@@ -49,7 +49,7 @@ type ReportData = Student & {
   semester?: string;
   principalName?: string;
   settings?: ReportSettings;
-  scoreRecords?: ReportScore[];
+  scoreRecords?: ReportRow[];
   personality?: PersonalityRecord[];
   homeroomNote?: string | null;
   homeroomTeacherName?: string | null;
@@ -142,41 +142,6 @@ function getPersonalityValue(
   return String(found.value).trim();
 }
 
-function getMerdekaCompetencyDescriptions(
-  subjectName: string,
-  score: number
-) {
-  if (score >= 90) {
-    return {
-      achieved: `Peserta didik menunjukkan penguasaan kompetensi pada mata pelajaran ${subjectName} dengan sangat baik serta mampu menerapkan materi secara mandiri.`,
-      needsImprovement: `Pertahankan konsistensi belajar dan kembangkan kemampuan pada materi ${subjectName} ke tingkat yang lebih mendalam.`,
-    };
-  }
-
-  if (score >= 85) {
-    return {
-      achieved: `Peserta didik mampu memahami dan menguasai materi esensial pada mata pelajaran ${subjectName} dengan sangat baik.`,
-      needsImprovement: `Pertahankan konsistensi belajar dan tingkatkan eksplorasi terhadap materi ${subjectName}.`,
-    };
-  }
-
-  if (score >= 75) {
-    return {
-      achieved: `Peserta didik telah mencapai kompetensi dasar dalam memahami konsep dan menyelesaikan pembelajaran pada mata pelajaran ${subjectName}.`,
-      needsImprovement: `Perlu peningkatan pada pendalaman materi, ketelitian, dan penerapan konsep ${subjectName}.`,
-    };
-  }
-
-  return {
-    achieved: `Peserta didik mulai menunjukkan perkembangan dalam memahami materi dasar pada mata pelajaran ${subjectName}.`,
-    needsImprovement: `Perlu bimbingan dan latihan yang lebih teratur untuk meningkatkan pemahaman konsep ${subjectName}.`,
-  };
-}
-
-/* ============================================================
-   COMPONENTS
-============================================================ */
-
 function ReportSection({
   number,
   title,
@@ -212,11 +177,9 @@ function ReportSection({
 
 function ScoreTable({
   records,
-  classLevel,
   compact = false,
 }: {
-  records: ReportScore[];
-  classLevel: string | null;
+  records: ReportRow[];
   compact?: boolean;
 }) {
   return (
@@ -245,15 +208,8 @@ function ScoreTable({
           </tr>
         )}
 
-        {records.map(({ subjectId, subjectName, subjectLevel, score }, index) => {
+        {records.map(({ subjectId, subjectName, competency, score }, index) => {
           const arabic = SUBJECT_ARABIC.get(subjectName);
-          const description = getMerdekaCompetencyDescriptions(subjectName, score);
-          const sharedName = records.some(
-            (record) => record.subjectId !== subjectId && record.subjectName === subjectName
-          );
-
-          const differentLevel = classLevel && subjectLevel.trim().toUpperCase() !== classLevel;
-
           return (
             <tr key={subjectId} className="report-row">
               <td className="border border-slate-300 py-1.5 text-center align-top text-slate-500">
@@ -262,7 +218,7 @@ function ScoreTable({
 
               <td className="border border-slate-300 px-2 py-1.5 text-center align-top">
                 <div className="font-medium leading-tight text-slate-800">
-                  {subjectName}{(sharedName || differentLevel) && ` (${subjectLevel})`}
+                  {subjectName.replace(/\s*\((SMP|SMA)\)$/i, '')}
                 </div>
 
                 {arabic && (
@@ -278,14 +234,11 @@ function ScoreTable({
               </td>
 
               <td className="border border-slate-300 py-1.5 text-center align-top font-bold text-[#477b69]">
-                {score}
+                {score ?? '—'}
               </td>
 
               <td className="border border-slate-300 px-2.5 py-1.5 align-top leading-[1.3] text-slate-700">
-                <div>{description.achieved}</div>
-                <div className="mt-0.5 text-[8px] leading-[1.3] text-slate-500">
-                  {description.needsImprovement}
-                </div>
+                <div className="whitespace-pre-line">{competency || '—'}</div>
               </td>
             </tr>
           );
@@ -300,6 +253,7 @@ function ScoreTable({
 ============================================================ */
 
 export default function ReportPage() {
+  const [reportDate, setReportDate] = useState('');
   const [studentId, setStudentId] = useState('');
   const [classFilter, setClassFilter] = useState('');
   const [students, setStudents] = useState<Student[]>([]);
@@ -554,7 +508,7 @@ export default function ReportPage() {
     day: '2-digit',
     month: 'long',
     year: 'numeric',
-  }).format(new Date());
+  }).format(reportDate ? new Date(reportDate + 'T12:00:00') : new Date());
 
   /* ============================================================
      RENDER
@@ -663,6 +617,12 @@ export default function ReportPage() {
                 </div>
               </div>
 
+              <label className="flex flex-col gap-1 text-sm">
+                Tanggal rapor
+                <input type="date" value={reportDate} onChange={e => setReportDate(e.target.value)}
+                  className="rounded border border-slate-400 bg-white px-2 py-2" />
+                <small>Kosongkan untuk tanggal hari ini</small>
+              </label>
               {/* RELOAD */}
               <button
                 type="button"
@@ -871,7 +831,6 @@ export default function ReportPage() {
             >
               <ScoreTable
                 records={oralRecords}
-                classLevel={classLevel}
               />
             </ReportSection>
 
@@ -883,10 +842,14 @@ export default function ReportPage() {
             >
               <ScoreTable
                 records={writtenRecords}
-                classLevel={classLevel}
                 compact={true}
               />
             </ReportSection>
+
+            <div className="my-2 flex justify-between border border-slate-300 px-3 py-2 text-[11px] font-bold">
+              <span>Rata-rata nilai: {reportData.averageScore?.toFixed(1).replace('.', ',') ?? '—'}</span>
+              <span>Peringkat kelas: {reportData.rank ? `${reportData.rank} dari ${reportData.totalStudents}` : '—'}</span>
+            </div>
 
             {/* SECTION III: KEPRIBADIAN & KEHADIRAN */}
             <ReportSection
@@ -942,17 +905,7 @@ export default function ReportPage() {
                   <thead>
                     <tr className="bg-[#f1f6f3] text-center font-bold text-slate-700">
                       <th className="border border-slate-300 py-1.5">
-                        Ketidakhadiran / الغياب
-                        {reportData.attendancePeriod && (
-                          <div className="text-[8px] font-normal text-slate-600">
-                            {reportData.attendancePeriod.start} – {reportData.attendancePeriod.end}
-                          </div>
-                        )}
-                        {!attendance && (
-                          <div className="text-[8px] font-normal text-slate-600">
-                            Presensi belum tersedia. Periksa tahun ajaran dan semester di Pengaturan.
-                          </div>
-                        )}
+                        Ketidakhadiran
                       </th>
                       <th className="w-[22%] border border-slate-300 py-1.5">
                         Jumlah

@@ -1,6 +1,7 @@
 
 'use client';
 
+import { subjectRule } from '@/lib/report-policy';
 import { useEffect, useState, useMemo, useRef } from 'react';
 import {
   getAssessmentSubject,
@@ -63,38 +64,39 @@ export default function AssessmentPage() {
   // LOAD DATA
   // =========================================================
 
-  const loadData = async () => {
-    setDataReady(false);
-    setLoadError('');
-    try {
-      const data = await Promise.all([
-        ['/api/classes', 'kelas'],
-        ['/api/subjects', 'mata pelajaran'],
-        ['/api/curriculum', 'kurikulum'],
-        ['/api/students', 'santri'],
-        ['/api/assessment', 'nilai asesmen'],
-      ].map(async ([url, label]) => {
-        const response = await fetch(url, { cache: 'no-store' });
-        const payload = await response.json();
-        const rows = Array.isArray(payload) ? payload : payload?.data;
-        if (!response.ok || !Array.isArray(rows)) throw new Error(`Gagal memuat data ${label}.`);
-        return rows;
-      }));
-      const [classData, subjectData, currData, studentData, assessData] = data;
-      setClasses(classData);
-      setSubjects(subjectData);
-      setCps(currData);
-      setStudents(studentData);
-      setAssessments(assessData);
-      setDataReady(true);
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Gagal memuat data asesmen.');
-    }
-  };
-
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    loadData();
-  }, []);
+    const controller = new AbortController();
+    async function loadData() {
+      try {
+        const data = await Promise.all([
+          ['/api/classes', 'kelas'],
+          ['/api/subjects', 'mata pelajaran'],
+          ['/api/curriculum', 'kurikulum'],
+          ['/api/students', 'santri'],
+          ['/api/assessment', 'nilai asesmen'],
+        ].map(async ([url, label]) => {
+          const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
+          const payload = await response.json();
+          const rows = Array.isArray(payload) ? payload : payload?.data;
+          if (!response.ok || !Array.isArray(rows)) throw new Error(`Gagal memuat data ${label}.`);
+          return rows;
+        }));
+        const [classData, subjectData, currData, studentData, assessData] = data;
+        setClasses(classData);
+        setSubjects(subjectData);
+        setCps(currData);
+        setStudents(studentData);
+        setAssessments(assessData);
+        setDataReady(true);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setLoadError(err instanceof Error ? err.message : 'Gagal memuat data asesmen.');
+      }
+    }
+    void loadData();
+    return () => controller.abort();
+  }, [attempt]);
 
   // =========================================================
   // FILTER SUBJECT
@@ -105,9 +107,12 @@ export default function AssessmentPage() {
   const classGrade = classroom?.grade;
 
   const classSubjects = useMemo(
-    () => subjects.filter((subject) => subject.level.trim().toUpperCase() === classLevel),
-    [subjects, classLevel]
+    () => subjects.filter((subject) => subject.level.trim().toUpperCase() === classLevel &&
+      subjectRule(subject.name, classGrade) !== 'exclude'),
+    [subjects, classLevel, classGrade]
   );
+
+  const writtenOnly = subjectRule(classSubjects.find(s => s.id === Number(selectedSubjectId))?.name ?? '', classGrade) === 'written';
 
   const filteredCPs = useMemo(
     () => cps.filter((cp) => cp.subjectId === Number(selectedSubjectId) && cp.grade === classGrade),
@@ -358,7 +363,7 @@ export default function AssessmentPage() {
         <div role={loadError ? 'alert' : 'status'} className="text-[13px]">
           {loadError || 'Memuat data asesmen…'}
           {loadError && (
-            <button type="button" onClick={loadData} className="ml-2 underline">Muat ulang</button>
+            <button type="button" onClick={() => { setLoadError(''); setAttempt(n => n + 1); }} className="ml-2 underline">Muat ulang</button>
           )}
         </div>
       )}
@@ -875,7 +880,7 @@ export default function AssessmentPage() {
 
                             <input
                               type="number"
-                              disabled={loading}
+                              disabled={loading || writtenOnly}
                               min="0"
                               max="100"
                               value={
@@ -889,7 +894,7 @@ export default function AssessmentPage() {
                                 )
                               }
                               className="w-20 rounded-[3px] border border-[#8c8f94] bg-white px-2 py-1.5 text-center text-[13px] focus:border-[#2271b1] focus:outline-none focus:ring-1 focus:ring-[#2271b1]"
-                              placeholder="0–100"
+                              placeholder={writtenOnly ? '—' : '0–100'}
                             />
 
                           </td>

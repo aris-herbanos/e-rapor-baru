@@ -36,6 +36,7 @@ type StudentPromotion = {
 
 const STATUS_OPTIONS = [
   'SEMUA',
+  'DIBATALKAN',
   'NAIK',
   'TINGGAL',
   'LULUS',
@@ -48,6 +49,7 @@ const statusConfig: Record<
     className: string;
   }
 > = {
+  DIBATALKAN: { label: 'Dibatalkan', className: 'bg-slate-100 text-slate-600' },
   NAIK: {
     label: 'Naik Kelas',
     className:
@@ -97,6 +99,29 @@ export default function PromotionHistoryPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('SEMUA');
   const [academicYear, setAcademicYear] = useState('SEMUA');
+
+  const [undoing, setUndoing] = useState(false);
+  async function undo(item: StudentPromotion) {
+    if (!window.confirm(`Batalkan kenaikan ${item.student.fullname} dari ${item.fromClass} ke ${item.toClass}? Siswa akan kembali ke ${item.fromClass}.`)) return;
+    setUndoing(true);
+    try {
+      const response = await fetch('/api/promotions', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: item.id, promotedAt: item.promotedAt }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || 'Pembatalan gagal.');
+      setData(rows => rows.map(row => row.studentId !== item.studentId ? row : {
+        ...row, status: row.id === item.id ? 'DIBATALKAN' : row.status,
+        student: { ...row.student, class_name: item.fromClass },
+      }));
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Pembatalan gagal.');
+    } finally {
+      setUndoing(false);
+    }
+  }
 
   const [page, setPage] = useState(1);
   const pageSize = 10;
@@ -226,9 +251,6 @@ export default function PromotionHistoryPage() {
     );
   }, [filteredData, currentPage]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [search, status, academicYear]);
 
   /* ============================================================
      SUMMARY
@@ -373,7 +395,7 @@ export default function PromotionHistoryPage() {
                 type="text"
                 value={search}
                 onChange={(event) =>
-                  setSearch(event.target.value)
+                  { setPage(1); setSearch(event.target.value); }
                 }
                 placeholder="Cari nama, NISN, atau kelas..."
                 className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-10 pr-10 text-xs text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-300 focus:bg-white focus:ring-2 focus:ring-emerald-500/10"
@@ -382,7 +404,7 @@ export default function PromotionHistoryPage() {
               {search && (
                 <button
                   type="button"
-                  onClick={() => setSearch('')}
+                  onClick={() => { setPage(1); setSearch(''); }}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                 >
                   <X size={14} />
@@ -393,7 +415,7 @@ export default function PromotionHistoryPage() {
             <select
               value={academicYear}
               onChange={(event) =>
-                setAcademicYear(event.target.value)
+                { setPage(1); setAcademicYear(event.target.value); }
               }
               className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 outline-none transition focus:border-emerald-300 focus:ring-2 focus:ring-emerald-500/10"
             >
@@ -411,7 +433,7 @@ export default function PromotionHistoryPage() {
             <select
               value={status}
               onChange={(event) =>
-                setStatus(event.target.value)
+                { setPage(1); setStatus(event.target.value); }
               }
               className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 outline-none transition focus:border-emerald-300 focus:ring-2 focus:ring-emerald-500/10"
             >
@@ -631,6 +653,13 @@ export default function PromotionHistoryPage() {
                               </td>
 
                               <td className="px-4 py-3.5 text-right">
+                                {item.status === 'NAIK' && item.toClass === item.student.class_name && (
+                                  <button type="button" disabled={undoing}
+                                    className="rounded border border-red-200 p-2 text-xs text-red-700 disabled:opacity-50"
+                                    onClick={event => { event.stopPropagation(); void undo(item); }}>
+                                    Batalkan kenaikan
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() =>
