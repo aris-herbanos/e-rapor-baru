@@ -86,21 +86,6 @@ export async function GET(
           },
 
           include: {
-            assessments: {
-              include: {
-                subject: true,
-                tp: {
-                  include: {
-                    cp: {
-                      include: {
-                        subject: true,
-                      },
-                    },
-                  },
-                },
-              },
-            },
-
             personality: true,
 
             homeroomNote: true,
@@ -150,14 +135,14 @@ export async function GET(
     };
 
     const range = reportAttendanceRange(settings.academicYear, settings.semester);
-    const [classroom, classmates, attendanceRows] = await Promise.all([
+    const [classroom, classStudents, attendanceRows] = await Promise.all([
       prisma.classRoom.findUnique({
         where: { name: student.class_name },
         select: { level: true, grade: true, homeroomTeacher: { select: { fullname: true } } },
       }),
       prisma.student.findMany({
-        where: { class_name: student.class_name, id: { not: studentId } },
-        select: { assessments: { include: {
+        where: { class_name: student.class_name },
+        select: { id: true, assessments: { include: {
           subject: true, tp: { select: { cp: { select: {
             subject: true, grade: true, semester: true,
           } } } },
@@ -192,7 +177,12 @@ export async function GET(
     }) : [];
     const rowsFor = (values: Parameters<typeof reportRows>[0]) =>
       reportRows(values, curriculum, classroom?.grade, classroom?.level, semester);
-    const scoreRecords = rowsFor(student.assessments);
+    const current = classStudents.find(row => row.id === studentId);
+    if (!current) {
+      return NextResponse.json({ message: 'Kelas berubah. Muat ulang rapor.' }, { status: 409 });
+    }
+    const classmates = classStudents.filter(row => row.id !== studentId);
+    const scoreRecords = rowsFor(current.assessments);
     const averageScore = average(scoreRecords);
     const rank = classRank(averageScore, classmates.map(peer => average(rowsFor(peer.assessments))));
 
@@ -260,7 +250,7 @@ export async function GET(
 
       scoreRecords,
 
-      unlinkedAssessmentCount: student.assessments.filter(
+      unlinkedAssessmentCount: current.assessments.filter(
         (assessment) => !getAssessmentSubject(assessment)
       ).length,
 

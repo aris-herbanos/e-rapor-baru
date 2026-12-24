@@ -10,7 +10,7 @@ export type ReportRow = Omit<ReportScore, 'score'> & { score: number | null; com
 
 function key(name: string) {
   return name.toLowerCase().replace(/\s*\(?(smp|sma)\)?$/i, '').replace(/[^a-z]/g, '')
-    .replace(/^fiqh$/, 'fiqih');
+    .replace(/^fiqh$/, 'fiqih').replace(/^hadist$/, 'hadis');
 }
 
 export function subjectRule(name: string, grade?: number) {

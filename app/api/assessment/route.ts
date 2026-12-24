@@ -54,7 +54,12 @@ export async function GET() {
 
   try {
     const assessments = await prisma.assessment.findMany({
-      include: assessmentInclude,
+      // Rekap and input only need the student label and the authoritative subject.
+      include: {
+        student: { select: { fullname: true, class_name: true } },
+        subject: true,
+        tp: { select: { cp: { select: { subject: true } } } },
+      },
       orderBy: { id: 'desc' },
     });
 
