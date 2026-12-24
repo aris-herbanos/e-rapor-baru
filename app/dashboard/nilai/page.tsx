@@ -47,6 +47,18 @@ const ASSESSMENT_LABELS = new Map([
   ['SUMMATIVE', 'Sumatif'],
 ]);
 
+async function readList(path: string) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await fetch(path, { cache: 'no-store' });
+      if (response.ok || response.status < 500 || attempt === 1) return response;
+    } catch (error) {
+      if (attempt === 1) throw error;
+    }
+    await new Promise(resolve => setTimeout(resolve, 900));
+  }
+}
+
 export default function NilaiPage() {
   const [assessments, setAssessments] = useState<AssessmentItem[]>([]);
   const [classes, setClasses] = useState<ClassRoom[]>([]);
@@ -73,9 +85,9 @@ export default function NilaiPage() {
       setMessage('');
 
       const [classRes, subjectRes, assessRes] = await Promise.all([
-        fetch('/api/classes', { cache: 'no-store' }),
-        fetch('/api/subjects', { cache: 'no-store' }),
-        fetch('/api/assessment', { cache: 'no-store' }),
+        readList('/api/classes'),
+        readList('/api/subjects'),
+        readList('/api/assessment'),
       ]);
 
       const [classData, subjectData, assessData] = await Promise.all([

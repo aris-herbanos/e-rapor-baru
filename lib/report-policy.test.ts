@@ -35,3 +35,12 @@ test('TP from another grade or semester is omitted', () => {
   assert.equal(reportRows([tp], [], 7, 'SMP', 2).length, 0);
   assert.equal(reportRows([tp], [], 8, 'SMP', 2)[0].score, 90);
 });
+
+test('uses the matching SMP Hadist CP for a legacy Hadis exam without changing the stored subject', () => {
+  const old = { id: 81, name: 'Hadis (الحديث)', level: 'SMA' };
+  const target = { id: 82, name: 'Hadist (الحديث)', level: 'SMP', cps: [{ description: 'Materi kelas 9' }] };
+  const rows = reportRows([{ ...item, subject: old }], [target], 9, 'SMP', 1);
+  assert.equal(rows[0].competency, 'Materi kelas 9');
+  assert.equal(rows[0].subjectId, 82);
+  assert.equal(old.id, 81);
+});
