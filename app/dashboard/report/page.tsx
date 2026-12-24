@@ -9,7 +9,8 @@ import {
   UserRound,
   RefreshCw,
 } from 'lucide-react';
-import type { ReportRow } from '@/lib/report-policy';
+import Link from 'next/link';
+import type { ReportRow, reportReview } from '@/lib/report-policy';
 
 /* ============================================================
    TYPES
@@ -49,6 +50,7 @@ type ReportData = Student & {
   semester?: string;
   principalName?: string;
   settings?: ReportSettings;
+  review?: ReturnType<typeof reportReview>;
   scoreRecords?: ReportRow[];
   personality?: PersonalityRecord[];
   homeroomNote?: string | null;
@@ -463,10 +465,7 @@ export default function ReportPage() {
     : isSMALevel(reportData?.class_name ?? '');
 
   const records = reportData?.scoreRecords ?? [];
-  const classLevel = reportData?.classLevel?.trim().toUpperCase() || null;
-  const hasDifferentLevel = classLevel && records.some(
-    (record) => record.subjectLevel.trim().toUpperCase() !== classLevel
-  );
+  const review = reportData?.review;
   const unlinkedAssessmentCount = reportData?.unlinkedAssessmentCount ?? 0;
   const oralRecords = records.filter((record) => record.type === 'ORAL');
   const writtenRecords = records.filter((record) => record.type === 'WRITTEN');
@@ -700,13 +699,22 @@ export default function ReportPage() {
         </div>
       )}
 
-      {reportData && (hasDifferentLevel || unlinkedAssessmentCount > 0) && (
-        <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 print:hidden" role="status">
-          {hasDifferentLevel && <p>Ada nilai dengan jenjang mapel yang berbeda dari kelas santri.</p>}
-          {unlinkedAssessmentCount > 0 && (
-            <p>{unlinkedAssessmentCount} catatan asesmen belum tertaut ke mapel dan tidak masuk perhitungan rapor.</p>
-          )}
-        </div>
+      {reportData && !loadingReport && review && (
+        <section className="border-b border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 print:hidden" role="status">
+          <h2 className="font-semibold">Pemeriksaan sebelum cetak · {reportData.class_name} · {semester}</h2>
+          <p className="mt-1">{review.rankedCount} dari {reportData.totalStudents} santri memiliki nilai untuk peringkat.
+            {' '}Nilai kosong tidak dihitung. Nilai nol tetap dihitung.</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-amber-900">
+            {unlinkedAssessmentCount > 0 && <li>{unlinkedAssessmentCount} nilai belum tertaut ke mapel dan belum dihitung.</li>}
+            {review.differentLevel.length > 0 && <li>Periksa jenjang mapel berikut sebelum mencetak — {review.differentLevel.join(', ')}.</li>}
+            {review.missingCP.length > 0 && <li>CP belum ditemukan untuk semester ini — {review.missingCP.join(', ')}.</li>}
+            {review.missingWritten.length > 0 && <li>Periksa nilai tertulis berdasarkan kurikulum, penugasan atau nilai teman sekelas — {review.missingWritten.join(', ')}.</li>}
+          </ul>
+          <div className="mt-2 flex flex-wrap gap-4 text-blue-800 underline">
+            <Link prefetch={false} href="/dashboard/nilai">Periksa rekap nilai</Link>
+            <Link prefetch={false} href="/dashboard/curriculum">Lihat kurikulum</Link>
+          </div>
+        </section>
       )}
 
       {/* REPORT DOCUMENT */}

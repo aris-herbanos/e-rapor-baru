@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
-import { reportRows, average, classRank } from '@/lib/report-policy';
+import { reportReview, reportRows, average, classRank } from '@/lib/report-policy';
 import { getAssessmentSubject } from '@/lib/assessment-subject';
 import { attendanceStatusKey, latestAttendanceByDay, reportAttendanceRange } from '@/lib/attendance';
 
@@ -184,7 +184,9 @@ export async function GET(
     const classmates = classStudents.filter(row => row.id !== studentId);
     const scoreRecords = rowsFor(current.assessments);
     const averageScore = average(scoreRecords);
-    const rank = classRank(averageScore, classmates.map(peer => average(rowsFor(peer.assessments))));
+    const peerRows = classmates.map(peer => rowsFor(peer.assessments));
+    const rank = classRank(averageScore, peerRows.map(average));
+    const review = reportReview(scoreRecords, peerRows, classroom?.level);
 
     /* =====================================================
 6. KEPRIBADIAN
@@ -249,6 +251,7 @@ export async function GET(
       settings,
 
       scoreRecords,
+      review,
 
       unlinkedAssessmentCount: current.assessments.filter(
         (assessment) => !getAssessmentSubject(assessment)

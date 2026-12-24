@@ -64,6 +64,8 @@ export default function NilaiPage() {
   const [classes, setClasses] = useState<ClassRoom[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
 
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
   const [canLinkAssessment, setCanLinkAssessment] = useState(false);
@@ -164,7 +166,9 @@ export default function NilaiPage() {
   );
 
   const filteredAssessments = useMemo(() => {
+    const query = search.trim().toLowerCase();
     return assessments.filter((item) => {
+      if (query && !item.student?.fullname?.toLowerCase().includes(query)) return false;
       const matchClass =
         !selectedClass ||
         item.student?.class_name === selectedClass;
@@ -181,7 +185,13 @@ export default function NilaiPage() {
       return String(subject?.id) === selectedSubject;
 
     });
-  }, [assessments, classLevels, selectedClass, selectedSubject]);
+  }, [assessments, classLevels, selectedClass, selectedSubject, search]);
+
+  const pageSize = 50;
+  const pages = Math.max(1, Math.ceil(filteredAssessments.length / pageSize));
+  const currentPage = Math.min(page, pages);
+  const offset = (currentPage - 1) * pageSize;
+  const visibleRows = filteredAssessments.slice(offset, offset + pageSize);
 
   // =========================================================
   // STATISTIK
@@ -332,7 +342,7 @@ export default function NilaiPage() {
             <select
               id="filter-class"
               value={selectedClass}
-              onChange={(e) => setSelectedClass(e.target.value)}
+              onChange={(e) => { setPage(1); setSelectedClass(e.target.value); }}
               className="h-9 w-full rounded-sm border border-[#8c8f94] bg-white px-2.5 text-[13px] text-[#1d2327] outline-none focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1]"
             >
               <option value="">Semua Kelas</option>
@@ -355,7 +365,7 @@ export default function NilaiPage() {
             <select
               id="filter-subject"
               value={selectedSubject}
-              onChange={(e) => setSelectedSubject(e.target.value)}
+              onChange={(e) => { setPage(1); setSelectedSubject(e.target.value); }}
               className="h-9 w-full rounded-sm border border-[#8c8f94] bg-white px-2.5 text-[13px] text-[#1d2327] outline-none focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1]"
             >
               <option value="">Semua Mata Pelajaran</option>
@@ -372,6 +382,11 @@ export default function NilaiPage() {
         </div>
       </div>
 
+      <label className="mb-3 block text-sm font-medium">
+        Cari nama santri
+        <input type="search" value={search} onChange={e => { setPage(1); setSearch(e.target.value); }}
+          className="mt-1 block w-full rounded border border-slate-400 bg-white px-3 py-2 sm:max-w-md" />
+      </label>
       {/* TABEL */}
       <div className="border border-[#dcdcde] bg-white shadow-sm">
 
@@ -381,7 +396,7 @@ export default function NilaiPage() {
           </h2>
 
           <span className="text-[12px] text-[#646970]">
-            Menampilkan {filteredAssessments.length} catatan
+            Menampilkan {visibleRows.length ? offset + 1 : 0}–{offset + visibleRows.length} dari {filteredAssessments.length} catatan
           </span>
         </div>
 
@@ -421,7 +436,7 @@ export default function NilaiPage() {
               </thead>
 
               <tbody>
-                {filteredAssessments.map((item, index) => {
+                {visibleRows.map((item, index) => {
                   const score = Number(item.score) || 0;
                   const subject = getAssessmentSubject(item);
                   const level = classLevels.get(item.student?.class_name ?? '');
@@ -436,7 +451,7 @@ export default function NilaiPage() {
                       className="border-b border-[#f0f0f1] hover:bg-[#f6f7f7]"
                     >
                       <td className="whitespace-nowrap px-3 py-3 text-center text-[#646970]">
-                        {index + 1}
+                        {offset + index + 1}
                       </td>
 
                       <td className="min-w-[180px] px-3 py-3 font-medium text-[#2271b1]">
@@ -534,6 +549,15 @@ export default function NilaiPage() {
           </div>
         )}
 
+        {pages > 1 && !loading && (
+          <div className="flex flex-wrap items-center justify-center gap-3 border-t p-3 text-sm">
+            <button type="button" disabled={currentPage === 1 || savingLink}
+              onClick={() => setPage(currentPage - 1)} className="rounded border px-3 py-2 disabled:opacity-40">Sebelumnya</button>
+            <span>Halaman {currentPage} dari {pages}</span>
+            <button type="button" disabled={currentPage === pages || savingLink}
+              onClick={() => setPage(currentPage + 1)} className="rounded border px-3 py-2 disabled:opacity-40">Berikutnya</button>
+          </div>
+        )}
         {/* FOOTER TABEL */}
         {!loading && filteredAssessments.length > 0 && (
           <div className="border-t border-[#dcdcde] bg-[#f6f7f7] px-4 py-2.5 text-[12px] text-[#646970]">
