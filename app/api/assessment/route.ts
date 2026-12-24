@@ -58,7 +58,7 @@ export async function GET() {
       include: {
         student: { select: { fullname: true, class_name: true } },
         subject: true,
-        tp: { select: { cp: { select: { subject: true } } } },
+        tp: { select: { cp: { select: { subject: true, grade: true, semester: true } } } },
       },
       orderBy: { id: 'desc' },
     });

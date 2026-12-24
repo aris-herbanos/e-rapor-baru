@@ -86,3 +86,40 @@ export function reportReview(rows: ReportRow[], classmates: ReportRow[][], level
     rankedCount: [rows, ...classmates].filter(group => group.some(r => r.score !== null)).length,
   };
 }
+
+// Only extend the list of written subjects. Never copy a classmate's grade.
+export function writtenCurriculum(
+  catalog: (Curriculum & { assignments: { id: number }[] })[],
+  classAssessments: Assessment[], level: string, grade: number, semester: number,
+): Curriculum[] {
+  const local = catalog.filter(s => s.level === level);
+  const selected = new Set(local.filter(s => s.cps.length || s.assignments.length).map(s => s.id));
+  if (level === 'SMA') {
+    for (const source of catalog.filter(s => s.level !== level && s.assignments.length)) {
+      const matches = local.filter(s => key(s.name) === key(source.name));
+      if (matches.length === 1) selected.add(matches[0].id);
+    }
+    for (const row of classAssessments) {
+      const cp = row.tp?.cp;
+      if (cp && (cp.grade !== grade || cp.semester !== semester)) continue;
+      const subject = getAssessmentSubject(row);
+      if (subject?.level === level && /^(WRITTEN|SAS|STS|SAS_WRITTEN|STS_WRITTEN)$/.test(normalizeAssessmentType(row.type))) {
+        selected.add(subject.id);
+      }
+    }
+  }
+  return local.filter(s => selected.has(s.id));
+}
+
+export function writtenCoverage(groups: ReportRow[][]) {
+  const counts = new Map<number, { name: string; filled: number }>();
+  for (const rows of groups) {
+    for (const row of rows) {
+      if (row.type !== 'WRITTEN') continue;
+      const entry = counts.get(row.subjectId) ?? { name: row.subjectName, filled: 0 };
+      if (row.score !== null) entry.filled++;
+      counts.set(row.subjectId, entry);
+    }
+  }
+  return [...counts.values()].sort((a,b) => a.name.localeCompare(b.name,'id'));
+}

@@ -50,6 +50,8 @@ type ReportData = Student & {
   semester?: string;
   principalName?: string;
   settings?: ReportSettings;
+  writtenCoverage?: { name: string; filled: number }[];
+  otherGradeTP?: number;
   review?: ReturnType<typeof reportReview>;
   scoreRecords?: ReportRow[];
   personality?: PersonalityRecord[];
@@ -706,10 +708,23 @@ export default function ReportPage() {
             {' '}Nilai kosong tidak dihitung. Nilai nol tetap dihitung.</p>
           <ul className="mt-1 list-disc space-y-1 pl-5 text-amber-900">
             {unlinkedAssessmentCount > 0 && <li>{unlinkedAssessmentCount} nilai belum tertaut ke mapel dan belum dihitung.</li>}
+            {!!reportData.otherGradeTP && <li>{reportData.otherGradeTP} nilai TP terhubung ke tingkat kelas lain. Periksa di Rekap Nilai sebelum menetapkan hasil.</li>}
             {review.differentLevel.length > 0 && <li>Periksa jenjang mapel berikut sebelum mencetak — {review.differentLevel.join(', ')}.</li>}
             {review.missingCP.length > 0 && <li>CP belum ditemukan untuk semester ini — {review.missingCP.join(', ')}.</li>}
             {review.missingWritten.length > 0 && <li>Periksa nilai tertulis berdasarkan kurikulum, penugasan atau nilai teman sekelas — {review.missingWritten.join(', ')}.</li>}
           </ul>
+          {!!reportData.writtenCoverage?.length && (
+            <details className="mt-2 rounded border border-slate-200 p-2">
+              <summary className="cursor-pointer font-medium">Nilai tertulis kelas {reportData.class_name} per mapel</summary>
+              <p className="my-2">Jumlah santri dengan setidaknya satu nilai tertulis. Nilai lisan tidak menggantikan nilai tertulis.</p>
+              {reportData.writtenCoverage.map(row => (
+                <div key={row.name} className="flex justify-between gap-3 border-t py-1">
+                  <span>{row.name}</span><strong>{row.filled} / {reportData.totalStudents}</strong>
+                </div>
+              ))}
+              <Link prefetch={false} href="/dashboard/assessment" className="text-blue-800 underline">Buka Input Asesmen</Link>
+            </details>
+          )}
           <div className="mt-2 flex flex-wrap gap-4 text-blue-800 underline">
             <Link prefetch={false} href="/dashboard/nilai">Periksa rekap nilai</Link>
             <Link prefetch={false} href="/dashboard/curriculum">Lihat kurikulum</Link>

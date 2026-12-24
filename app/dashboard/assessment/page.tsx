@@ -20,6 +20,7 @@ type CP = {
   description: string;
   subjectId: number;
   grade: number;
+  semester: number;
   tps: TP[];
 };
 
@@ -151,39 +152,27 @@ export default function AssessmentPage() {
   // GRADING PERCENTAGE
   // =========================================================
 
-  const getGradingPercentage = (
-    targetType: 'TP' | 'STS' | 'SAS',
-    tpId?: number
-  ) => {
-    if (filteredStudents.length === 0) return 0;
-
-    let gradedCount = 0;
-
-    filteredStudents.forEach((student) => {
-      let hasScore = false;
-
-      if (targetType === 'TP') {
-        hasScore = assessments.some(
-          assessment => assessment.studentId === student.id && assessment.tpId === tpId &&
-            ['ORAL', 'WRITTEN'].includes(normalizeAssessmentType(assessment.type)),
-        );
-      } else {
-        const exams = examsByStudent.get(student.id);
-        hasScore = !!exams && (getExamComponentScore(exams, targetType, 'ORAL') !== undefined ||
-          getExamComponentScore(exams, targetType, 'WRITTEN') !== undefined);
+  const otherGradeTPs = useMemo(() => {
+    if (!classGrade || !selectedSubjectId) return [];
+    const ids = new Set(filteredStudents.map(s => s.id));
+    const counts = new Map<number, number>();
+    for (const item of assessments) {
+      if (item.tpId && ids.has(item.studentId)) {
+        counts.set(item.tpId, (counts.get(item.tpId) ?? 0) + 1);
       }
+    }
+    return cps.filter(cp => cp.grade !== classGrade && cp.subjectId === Number(selectedSubjectId))
+      .flatMap(cp => cp.tps.filter(tp => counts.has(tp.id)).map(tp => ({
+        ...tp, grade: cp.grade, semester: cp.semester, count: counts.get(tp.id) ?? 0,
+      })));
+  }, [assessments, classGrade, cps, filteredStudents, selectedSubjectId]);
 
-      if (hasScore) gradedCount++;
-    });
-
-    return Math.round(
-      (gradedCount / filteredStudents.length) * 100
-    );
+  const tpProgress = (tpId: number) => {
+    const graded = filteredStudents.filter(student => assessments.some(a =>
+      a.studentId === student.id && a.tpId === tpId &&
+      ['ORAL', 'WRITTEN'].includes(normalizeAssessmentType(a.type))));
+    return filteredStudents.length ? Math.round(100 * graded.length / filteredStudents.length) : 0;
   };
-
-  // =========================================================
-  // OPEN INPUT MODAL
-  // =========================================================
 
   const openModal = (
     targetType: 'TP' | 'STS' | 'SAS',
@@ -467,6 +456,19 @@ export default function AssessmentPage() {
       {dataReady && selectedClass && selectedSubjectId ? (
         <div className="space-y-5">
 
+          {otherGradeTPs.length > 0 && (
+            <details className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+              <summary className="cursor-pointer font-medium">{otherGradeTPs.reduce((n,t) => n + t.count, 0)} nilai TP dari tingkat lain · Kelas {selectedClass}</summary>
+              <p className="my-2">Nilai ini tersimpan terpisah dari TP kelas aktif. Cocokkan dengan catatan guru sebelum menggunakan nilai tersebut.</p>
+              {otherGradeTPs.map(tp => (
+                <div key={tp.id} className="border-t border-amber-200 py-2">
+                  <strong>TP #{tp.id} · Kelas {tp.grade} · Semester {tp.semester} · {tp.count} nilai</strong>
+                  <p>{tp.description}</p>
+                </div>
+              ))}
+            </details>
+          )}
+
           {/* =================================================
               STS & SAS
           ================================================== */}
@@ -474,7 +476,14 @@ export default function AssessmentPage() {
           <div className="grid gap-4 sm:grid-cols-2">
 
             {(['STS', 'SAS'] as const).map((type) => {
-              const pct = getGradingPercentage(type);
+              const count = (component: 'WRITTEN' | 'ORAL') => filteredStudents.filter(student => {
+                const exams = examsByStudent.get(student.id);
+                return exams && getExamComponentScore(exams, type, component) !== undefined;
+              }).length;
+              const written = count('WRITTEN');
+              const oral = count('ORAL');
+              const total = filteredStudents.length;
+              const pct = total ? Math.round(100 * written / total) : 0;
 
               const title =
                 type === 'STS'
@@ -516,13 +525,14 @@ export default function AssessmentPage() {
                                 : 'bg-[#f0f0f1] text-[#646970]'
                           }`}
                         >
-                          {pct}% Dinilai
+                          {pct}% tertulis
                         </span>
 
                       </div>
 
                       <p className="mt-2 text-[12px] text-[#646970]">
-                        Progres penilaian
+                        Tertulis {written} / {total}
+                        {!writtenOnly && <span className="block">Lisan {oral} / {total}</span>}
                       </p>
 
                       {/* PROGRESS */}
@@ -606,7 +616,7 @@ export default function AssessmentPage() {
                       </span>
 
                       <span className="text-[12px] text-[#646970]">
-                        Capaian Pembelajaran
+                        Capaian Pembelajaran · Semester {cp.semester}
                       </span>
 
                     </div>
@@ -625,10 +635,7 @@ export default function AssessmentPage() {
                       <div className="space-y-3">
 
                         {cp.tps.map((tp, tpIdx) => {
-                          const pct = getGradingPercentage(
-                            'TP',
-                            tp.id
-                          );
+                          const pct = tpProgress(tp.id);
 
                           return (
                             <div
