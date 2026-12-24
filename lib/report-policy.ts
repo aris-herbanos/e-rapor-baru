@@ -69,3 +69,20 @@ export function average(rows: ReportRow[]) {
 export function classRank(value: number | null, others: (number | null)[]) {
   return value === null ? null : 1 + others.filter(n => n !== null && n > value).length;
 }
+
+// Compare subjects within the same class without inferring a score or changing a ranking.
+export function reportReview(rows: ReportRow[], classmates: ReportRow[][], level?: string) {
+  const unique = (items: ReportRow[]) => Array.from(new Set(items.map(r => r.subjectName)));
+  const written = new Set(rows.filter(r => r.type === 'WRITTEN' && r.score !== null)
+    .map(r => key(r.subjectName)));
+  const missingWritten = rows.filter(r => r.type === 'WRITTEN' && r.score === null);
+  const peerOnly = level === 'SMA' ? classmates.flat().filter(r =>
+    r.type === 'WRITTEN' && r.score !== null && r.subjectLevel === level &&
+    !written.has(key(r.subjectName))) : [];
+  return {
+    missingCP: unique(rows.filter(r => !r.competency.trim())),
+    missingWritten: unique([...missingWritten, ...peerOnly]),
+    differentLevel: unique(rows.filter(r => level && r.subjectLevel !== level)),
+    rankedCount: [rows, ...classmates].filter(group => group.some(r => r.score !== null)).length,
+  };
+}

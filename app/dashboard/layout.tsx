@@ -117,6 +117,12 @@ const menus: MenuItem[] = [
     category: 'Akademik',
   },
   {
+    title: 'Rekap Nilai',
+    href: '/dashboard/nilai',
+    icon: ClipboardCheck,
+    category: 'Rapor',
+  },
+  {
     title: 'Rapor Santri',
     href: '/dashboard/report',
     icon: BarChart3,

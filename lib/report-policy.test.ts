@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { average, classRank, reportRows, subjectRule } from './report-policy';
+import { average, classRank, reportRows, subjectRule, reportReview } from './report-policy';
 
 const fiqh = { id: 1, level: 'SMP', name: 'Fiqih' };
 const item = { id: 1, subject: fiqh, tpId: null, score: 90, type: 'SAS_WRITTEN' };
@@ -43,4 +43,15 @@ test('uses the matching SMP Hadist CP for a legacy Hadis exam without changing t
   assert.equal(rows[0].competency, 'Materi kelas 9');
   assert.equal(rows[0].subjectId, 82);
   assert.equal(old.id, 81);
+});
+
+test('review excludes missing scores from ranking and detects class-only written subjects', () => {
+  const rows = reportRows([item], curriculum, 12, 'SMA', 1);
+  const extra = { ...rows[0], subjectId: 8, subjectName: 'Bahasa Arab', score: 0 };
+  const summary = reportReview(rows, [[extra], [extra], [], [rows[1]]], 'SMA');
+  assert.deepEqual(summary.missingWritten, ['Tauhid', 'Bahasa Arab']);
+  assert.deepEqual(summary.missingCP, ['Tauhid']);
+  assert.equal(summary.rankedCount, 3);
+  assert.equal(average(rows), 90);
+  assert.deepEqual(reportReview([], [[extra]], 'SMP').missingWritten, []);
 });
